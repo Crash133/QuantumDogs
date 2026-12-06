@@ -78,5 +78,11 @@ func select_reward_ids(ids: Array[StringName], offer: Dictionary) -> bool:
 func on_player_dead(revives: int) -> void:
 	if run.end_run_if_dead(revives):
 		_offer.clear()
+		_reset_stat_levels()
 		run_ended.emit()
-
+		
+func _reset_stat_levels() -> void:
+	profile.stat_levels.clear()
+	profile.style_points = 0.0
+	run.profile_stat_levels = profile.get_stat_levels()
+	_persist()

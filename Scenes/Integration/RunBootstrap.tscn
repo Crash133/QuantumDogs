@@ -1,27 +1,28 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cq1mak8e8g2r0"]
 
-[ext_resource type="Script" path="res://Scripts/Integration/run_bootstrap.gd" id="bootstrap"]
-[ext_resource type="Script" path="res://Scripts/Combat/hit_manager_node.gd" id="hit"]
-[ext_resource type="PackedScene" path="res://Scenes/Combat/CombatTimeDomains.tscn" id="time_domains"]
-[ext_resource type="PackedScene" path="res://Scenes/Rendering/CombatLightRig.tscn" id="light_rig"]
-[ext_resource type="PackedScene" path="res://Scenes/GameFeel/FeedbackDirector.tscn" id="feedback"]
-[ext_resource type="PackedScene" path="res://Scenes/Components/Player.tscn" id="player"]
-[ext_resource type="PackedScene" path="res://Scenes/Components/CameraRig.tscn" id="camera"]
-[ext_resource type="Script" path="res://Scripts/Style/style_system.gd" id="style"]
-[ext_resource type="Script" path="res://Scripts/Style/style_action_definition.gd" id="action_type"]
-[ext_resource type="Resource" path="res://Resources/Style/style_tuning.tres" id="tuning"]
-[ext_resource type="Script" path="res://Scripts/Integration/run_controller.gd" id="run"]
-[ext_resource type="Script" path="res://Scripts/Integration/sliced_arena_generation.gd" id="generation"]
-[ext_resource type="Script" path="res://Scripts/Enemies/encounter_director.gd" id="director"]
-[ext_resource type="Script" path="res://Scripts/Integration/placeholder_downed_cinematic.gd" id="cinematic"]
+[ext_resource type="Script" uid="uid://c56luw3txuy6i" path="res://Scripts/LevelGeneration/simulation_shell.gd" id="21_eabsl"]
+[ext_resource type="Resource" path="res://Resources/Style/action_combo_advance.tres" id="action_combo_advance"]
+[ext_resource type="Resource" path="res://Resources/Style/action_execution.tres" id="action_execution"]
 [ext_resource type="Resource" path="res://Resources/Style/action_hit.tres" id="action_hit"]
 [ext_resource type="Resource" path="res://Resources/Style/action_kill.tres" id="action_kill"]
-[ext_resource type="Resource" path="res://Resources/Style/action_combo_advance.tres" id="action_combo_advance"]
 [ext_resource type="Resource" path="res://Resources/Style/action_parry.tres" id="action_parry"]
-[ext_resource type="Resource" path="res://Resources/Style/action_execution.tres" id="action_execution"]
+[ext_resource type="Script" uid="uid://ciadcl8j7uiks" path="res://Scripts/Style/style_action_definition.gd" id="action_type"]
 [ext_resource type="Resource" path="res://Resources/Style/action_weapon_switch.tres" id="action_weapon_switch"]
+[ext_resource type="Script" uid="uid://dfxsy278jgw4r" path="res://Scripts/Integration/run_bootstrap.gd" id="bootstrap"]
+[ext_resource type="PackedScene" uid="uid://ds3ccfhhi7ys7" path="res://Scenes/Components/CameraRig.tscn" id="camera"]
+[ext_resource type="Script" uid="uid://cubrru5t8wb5r" path="res://Scripts/Integration/placeholder_downed_cinematic.gd" id="cinematic"]
+[ext_resource type="Script" uid="uid://ccosuk7deovjf" path="res://Scripts/Enemies/encounter_director.gd" id="director"]
+[ext_resource type="PackedScene" path="res://Scenes/GameFeel/FeedbackDirector.tscn" id="feedback"]
+[ext_resource type="Script" uid="uid://femqalbghone" path="res://Scripts/Integration/sliced_arena_generation.gd" id="generation"]
+[ext_resource type="Script" path="res://Scripts/Combat/hit_manager_node.gd" id="hit"]
+[ext_resource type="PackedScene" path="res://Scenes/Rendering/CombatLightRig.tscn" id="light_rig"]
+[ext_resource type="PackedScene" uid="uid://c4hlloppwe5s0" path="res://Scenes/Components/Player.tscn" id="player"]
+[ext_resource type="Script" uid="uid://b0ttbyjc0bj5i" path="res://Scripts/Integration/run_controller.gd" id="run"]
+[ext_resource type="Script" uid="uid://c3hrwlgh3k5ql" path="res://Scripts/Style/style_system.gd" id="style"]
+[ext_resource type="PackedScene" path="res://Scenes/Combat/CombatTimeDomains.tscn" id="time_domains"]
+[ext_resource type="Resource" path="res://Resources/Style/style_tuning.tres" id="tuning"]
 
-[node name="RunBootstrap" type="Node3D" node_paths=PackedStringArray("hit_manager", "player", "style_system", "run", "feedback", "camera_rig")]
+[node name="RunBootstrap" type="Node3D" unique_id=1138532244 node_paths=PackedStringArray("hit_manager", "player", "style_system", "run", "feedback", "camera_rig")]
 script = ExtResource("bootstrap")
 hit_manager = NodePath("HitManager")
 player = NodePath("Player")
@@ -30,37 +31,40 @@ run = NodePath("RunController")
 feedback = NodePath("FeedbackDirector")
 camera_rig = NodePath("CameraRig")
 
-[node name="HitManager" type="Node" parent="."]
+[node name="HitManager" type="Node" parent="." unique_id=1075815078]
 script = ExtResource("hit")
 
-[node name="CombatTimeDomains" parent="." instance=ExtResource("time_domains")]
+[node name="CombatTimeDomains" parent="." unique_id=682684138 instance=ExtResource("time_domains")]
 
-[node name="CombatLightRig" parent="." instance=ExtResource("light_rig")]
+[node name="CombatLightRig" parent="." unique_id=2088490605 instance=ExtResource("light_rig")]
 
-[node name="FeedbackDirector" parent="." instance=ExtResource("feedback")]
+[node name="FeedbackDirector" parent="." unique_id=1303228893 instance=ExtResource("feedback")]
 
-[node name="Player" parent="." node_paths=PackedStringArray("camera_rig") instance=ExtResource("player")]
+[node name="Player" parent="." unique_id=337725260 node_paths=PackedStringArray("camera_rig") instance=ExtResource("player")]
 camera_rig = NodePath("../CameraRig")
 
-[node name="OrbitPoint" type="Marker3D" parent="Player"]
-position = Vector3(0, 1.2, 0)
+[node name="OrbitPoint" type="Marker3D" parent="Player" unique_id=367265633]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
 
-[node name="CameraRig" parent="." node_paths=PackedStringArray("orbit_point") instance=ExtResource("camera")]
+[node name="CameraRig" parent="." unique_id=1708628258 node_paths=PackedStringArray("orbit_point") instance=ExtResource("camera")]
 orbit_point = NodePath("../Player/OrbitPoint")
 
-[node name="StyleSystem" type="Node" parent="."]
+[node name="StyleSystem" type="Node" parent="." unique_id=1566016190]
 script = ExtResource("style")
 actions = Array[ExtResource("action_type")]([ExtResource("action_hit"), ExtResource("action_kill"), ExtResource("action_combo_advance"), ExtResource("action_parry"), ExtResource("action_execution"), ExtResource("action_weapon_switch")])
 tuning = ExtResource("tuning")
 
-[node name="RunController" type="Node" parent="."]
+[node name="RunController" type="Node" parent="." unique_id=2060077685]
 script = ExtResource("run")
 
-[node name="ArenaGeneration" type="Node" parent="RunController"]
+[node name="ArenaGeneration" type="Node" parent="RunController" unique_id=858769312]
 script = ExtResource("generation")
 
-[node name="EncounterDirector" type="Node" parent="RunController"]
+[node name="EncounterDirector" type="Node" parent="RunController" unique_id=1172566352]
 script = ExtResource("director")
 
-[node name="DownedCinematic" type="Node" parent="RunController"]
+[node name="DownedCinematic" type="Node" parent="RunController" unique_id=1225775281]
 script = ExtResource("cinematic")
+
+[node name="SimulationShell" type="Node3D" parent="." unique_id=1898159832]
+script = ExtResource("21_eabsl")

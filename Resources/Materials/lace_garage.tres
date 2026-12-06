@@ -1,10 +1,11 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://b0byh2qotpg75"]
 
-[ext_resource type="Texture2D" path="res://Assets/FrontEndPrototype/Lace/DefaultMaterial_BaseColor.1001.png" id="basecolor"]
-[ext_resource type="Texture2D" path="res://Assets/FrontEndPrototype/Lace/DefaultMaterial_Emission.1001.png" id="emission"]
-[ext_resource type="Texture2D" path="res://Assets/FrontEndPrototype/Lace/DefaultMaterial_Metallic.1001.png" id="metallic"]
-[ext_resource type="Texture2D" path="res://Assets/FrontEndPrototype/Lace/DefaultMaterial_Normal.1001.png" id="normal"]
-[ext_resource type="Texture2D" path="res://Assets/FrontEndPrototype/Lace/DefaultMaterial_Roughness.1001.png" id="roughness"]
+[ext_resource type="Texture2D" uid="uid://cbvpv14kuxjr" path="res://Assets/Objects/Exports/Lace/DefaultMaterial_Displacement.1001.png" id="3_3i8jf"]
+[ext_resource type="Texture2D" uid="uid://d6xcfi1o4wbh" path="res://Assets/FrontEndPrototype/Lace/DefaultMaterial_BaseColor.1001.png" id="basecolor"]
+[ext_resource type="Texture2D" uid="uid://lp5qu4ukw7h0" path="res://Assets/FrontEndPrototype/Lace/DefaultMaterial_Emission.1001.png" id="emission"]
+[ext_resource type="Texture2D" uid="uid://bma32dpi2tj6e" path="res://Assets/FrontEndPrototype/Lace/DefaultMaterial_Metallic.1001.png" id="metallic"]
+[ext_resource type="Texture2D" uid="uid://cxnuf0tav4ikj" path="res://Assets/FrontEndPrototype/Lace/DefaultMaterial_Normal.1001.png" id="normal"]
+[ext_resource type="Texture2D" uid="uid://cgn08okmc88v5" path="res://Assets/FrontEndPrototype/Lace/DefaultMaterial_Roughness.1001.png" id="roughness"]
 
 [resource]
 resource_name = "lace_garage"
@@ -13,6 +14,9 @@ metallic = 1.0
 metallic_texture = ExtResource("metallic")
 roughness_texture = ExtResource("roughness")
 emission_enabled = true
+emission_energy_multiplier = 6.28
 emission_texture = ExtResource("emission")
 normal_enabled = true
 normal_texture = ExtResource("normal")
+heightmap_enabled = true
+heightmap_texture = ExtResource("3_3i8jf")

@@ -99,4 +99,3 @@ func validate() -> Array[String]:
 		if not seen.has(action):
 			errors.append("Cancel priority is missing action '%s'" % action)
 	return errors
-

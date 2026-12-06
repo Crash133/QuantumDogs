@@ -1,21 +1,25 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://dk7q8v0gepkj1"]
 
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/Saber/DefaultMaterial_BaseColor.1001.png" id="basecolor"]
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/Saber/DefaultMaterial_Normal.1001.png" id="normal"]
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/Saber/DefaultMaterial_Roughness.1001.png" id="roughness"]
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/Saber/DefaultMaterial_Metallic.1001.png" id="metallic"]
+[ext_resource type="Texture2D" uid="uid://jci0shial2gb" path="res://Assets/Objects/Exports/Saber/DefaultMaterial_Emission.1001.png" id="2_nrui8"]
+[ext_resource type="Texture2D" uid="uid://sn6rfifuc434" path="res://Assets/Objects/Exports/Saber/DefaultMaterial_Displacement.1001.png" id="3_2pd8b"]
+[ext_resource type="Texture2D" uid="uid://cv0y51ymklxu7" path="res://Assets/Objects/Exports/Saber/DefaultMaterial_BaseColor.1001.png" id="basecolor"]
+[ext_resource type="Texture2D" uid="uid://36yhaikhpdbc" path="res://Assets/Objects/Exports/Saber/DefaultMaterial_Metallic.1001.png" id="metallic"]
+[ext_resource type="Texture2D" uid="uid://bggvg1un4vstc" path="res://Assets/Objects/Exports/Saber/DefaultMaterial_Normal.1001.png" id="normal"]
+[ext_resource type="Texture2D" uid="uid://dgjpitc4o75bb" path="res://Assets/Objects/Exports/Saber/DefaultMaterial_Roughness.1001.png" id="roughness"]
 
 [resource]
 resource_name = "saber"
 albedo_texture = ExtResource("basecolor")
 metallic = 0.6
 metallic_texture = ExtResource("metallic")
-metallic_texture_channel = 0
-roughness = 1.0
 roughness_texture = ExtResource("roughness")
-roughness_texture_channel = 0
+emission_enabled = true
+emission_energy_multiplier = 12.4
+emission_texture = ExtResource("2_nrui8")
 normal_enabled = true
 normal_texture = ExtResource("normal")
-texture_filter = 5
 rim_enabled = true
 rim = 0.35
+heightmap_enabled = true
+heightmap_texture = ExtResource("3_2pd8b")
+texture_filter = 5

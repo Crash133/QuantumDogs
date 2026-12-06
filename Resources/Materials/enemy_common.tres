@@ -1,19 +1,23 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://dns8746ticdj3"]
 
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/Common/DefaultMaterial_BaseColor.1001.png" id="basecolor"]
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/Common/DefaultMaterial_Normal.1001.png" id="normal"]
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/Common/DefaultMaterial_Roughness.1001.png" id="roughness"]
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/Common/DefaultMaterial_Metallic.1001.png" id="metallic"]
+[ext_resource type="Texture2D" uid="uid://ojobvxk5tso2" path="res://Assets/Objects/Exports/Common/DefaultMaterial_Emission.1001.png" id="2_kewrn"]
+[ext_resource type="Texture2D" uid="uid://c8vpy0dxgtu4g" path="res://Assets/Objects/Exports/Common/DefaultMaterial_Displacement.1001.png" id="3_gl4uk"]
+[ext_resource type="Texture2D" uid="uid://c42fdicexenyf" path="res://Assets/Objects/Exports/Common/DefaultMaterial_BaseColor.1001.png" id="basecolor"]
+[ext_resource type="Texture2D" uid="uid://dt0pq3s5ex37q" path="res://Assets/Objects/Exports/Common/DefaultMaterial_Metallic.1001.png" id="metallic"]
+[ext_resource type="Texture2D" uid="uid://gn1cuvlti57" path="res://Assets/Objects/Exports/Common/DefaultMaterial_Normal.1001.png" id="normal"]
+[ext_resource type="Texture2D" uid="uid://bb8dhhfpbquve" path="res://Assets/Objects/Exports/Common/DefaultMaterial_Roughness.1001.png" id="roughness"]
 
 [resource]
 resource_name = "enemy_common"
 albedo_texture = ExtResource("basecolor")
 metallic = 0.5
 metallic_texture = ExtResource("metallic")
-metallic_texture_channel = 0
-roughness = 1.0
 roughness_texture = ExtResource("roughness")
-roughness_texture_channel = 0
+emission_enabled = true
+emission_energy_multiplier = 8.0
+emission_texture = ExtResource("2_kewrn")
 normal_enabled = true
 normal_texture = ExtResource("normal")
+heightmap_enabled = true
+heightmap_texture = ExtResource("3_gl4uk")
 texture_filter = 5

@@ -77,4 +77,3 @@ func _reduce(amount: float) -> void:
 	else:
 		is_dead = true
 		died.emit()
-

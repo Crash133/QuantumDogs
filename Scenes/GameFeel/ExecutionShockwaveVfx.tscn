@@ -1,25 +1,25 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene format=3 uid="uid://dy2jhhjcmwokm"]
 
-[ext_resource type="Script" path="res://Scripts/GameFeel/execution_shockwave_vfx.gd" id="1_vfx"]
-
-[sub_resource type="TorusMesh" id="TorusMesh_ring"]
-inner_radius = 0.94
-outer_radius = 1.0
-rings = 32
-ring_segments = 8
+[ext_resource type="Script" uid="uid://bj5sij7n5ajpe" path="res://Scripts/GameFeel/execution_shockwave_vfx.gd" id="1_vfx"]
+[ext_resource type="PackedScene" uid="uid://s6dwn56csbw1" path="res://Assets/BinbunVFX_Vol2/ExplosionFX/effects/nuke/vfx_nuke_explosion_01.tscn" id="2_7mgnk"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ring"]
 transparency = 1
 shading_mode = 0
 albedo_color = Color(0.72, 0.91, 1, 0.82)
-metallic = 0.1
-emission_enabled = true
-emission = Color(0.18, 0.55, 0.85, 1)
-emission_energy_multiplier = 1.25
 
-[node name="ExecutionShockwaveVfx" type="Node3D"]
+[sub_resource type="TorusMesh" id="TorusMesh_ring"]
+inner_radius = 0.94
+rings = 32
+ring_segments = 8
+
+[node name="ExecutionShockwaveVfx" type="Node3D" unique_id=1733954308]
 script = ExtResource("1_vfx")
 
-[node name="Ring" type="MeshInstance3D" parent="."]
-mesh = SubResource("TorusMesh_ring")
+[node name="Ring" type="MeshInstance3D" parent="." unique_id=180200263]
+visible = false
 material_override = SubResource("StandardMaterial3D_ring")
+mesh = SubResource("TorusMesh_ring")
+
+[node name="VFXNukeExplosion_01" parent="." unique_id=27104869 instance=ExtResource("2_7mgnk")]
+transform = Transform3D(0.2, 0, 0, 0, 0.2, 0, 0, 0, 0.2, 0, 0, 0)

@@ -16,6 +16,7 @@ var _selection_ready := false
 var _cinematic_ready := false
 var _completion_received := false
 var _cleared_depth := -1
+var player: Player
 
 ## Cinematic consumer contract: play_downed(), completed signal.
 ## Generator consumer contract: request_arena_generation(context, request_id).
@@ -47,6 +48,7 @@ func _on_cinematic_completed(id: int) -> void:
 	if id != request_id or state != State.CINEMATIC or service.run.ended: return
 	_cinematic_ready = true
 	state = State.REWARD
+	_set_battery_drain(false)
 	if service.run.reward_resolved:
 		# Generation retry preserves this stage's accepted reward and deck.
 		_selection_ready = true
@@ -67,6 +69,7 @@ func on_generation_completed(id: int, result: Resource) -> void:
 	_completion_received = true
 	if result == null or result.get("success") != true or not is_instance_valid(result.get("root")):
 		state = State.FAILED
+		_set_battery_drain(true)
 		transition_failed.emit("Invalid arena result" if result == null else str(result.get("error")))
 		return
 	arena_result = result
@@ -76,9 +79,15 @@ func _try_transition() -> void:
 	if service.run.ended or state in [State.READY_TO_TRANSITION, State.FAILED]: return
 	if _cinematic_ready and _selection_ready and arena_result != null:
 		state = State.READY_TO_TRANSITION
+		_set_battery_drain(true)
 		transition_ready.emit(arena_result, next_context.duplicate(true))
 
 func cancel() -> void:
 	state = State.FAILED
+	_set_battery_drain(true)
 	request_id = -1
 	transition_failed.emit("Run ended")
+	
+func _set_battery_drain(enabled: bool) -> void:
+	if is_instance_valid(player) and player.combat_controller != null:
+		player.combat_controller.battery_drain_enabled = enabled

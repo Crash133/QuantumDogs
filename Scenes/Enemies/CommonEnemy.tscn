@@ -1,19 +1,19 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene format=3 uid="uid://dvahac2tibgwx"]
 
 [ext_resource type="PackedScene" path="res://Scenes/Components/EnemyBase.tscn" id="1"]
-[ext_resource type="Script" path="res://Scripts/Enemies/common_enemy_controller.gd" id="2"]
-[ext_resource type="PackedScene" path="res://Assets/Objects/Exports/Common/CommonEnemy.glb" id="3"]
-[ext_resource type="Script" path="res://Scripts/Presentation/enemy_animation_bridge.gd" id="p_bridge"]
+[ext_resource type="Script" uid="uid://bl8aowsxmg2iq" path="res://Scripts/Enemies/common_enemy_controller.gd" id="2"]
+[ext_resource type="PackedScene" uid="uid://b0u54jowebudb" path="res://Assets/Objects/Exports/Common/CommonEnemy.glb" id="3"]
+[ext_resource type="Script" uid="uid://c6vcc1hl3cdh0" path="res://Scripts/Presentation/enemy_animation_bridge.gd" id="p_bridge"]
 [ext_resource type="Resource" path="res://Resources/Presentation/Enemies/common.tres" id="p_map"]
 
-[node name="CommonEnemy" instance=ExtResource("1")]
+[node name="CommonEnemy" unique_id=1106488589 instance=ExtResource("1")]
 
-[node name="RoleVisual" parent="." instance=ExtResource("3")]
+[node name="RoleVisual" parent="." index="6" unique_id=434142485 instance=ExtResource("3")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
 
-[node name="RoleController" type="Node3D" parent="."]
+[node name="RoleController" type="Node3D" parent="." index="7" unique_id=1135933530]
 script = ExtResource("2")
 
-[node name="AnimationBridge" type="Node" parent="."]
+[node name="AnimationBridge" type="Node" parent="." index="8" unique_id=2134613813]
 script = ExtResource("p_bridge")
 map = ExtResource("p_map")

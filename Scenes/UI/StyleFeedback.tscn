@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://rwh8sv5bo6ww"]
 
-[ext_resource type="Script" path="res://Scripts/style.gd" id="1_style_hud"]
-[ext_resource type="Shader" path="res://Shaders/StyleFill.gdshader" id="2_fill"]
-[ext_resource type="Texture2D" path="res://Assets/Images/Style_Atlas_3.png" id="3_atlas"]
+[ext_resource type="Script" uid="uid://t8sas17itcgl" path="res://Scripts/style.gd" id="1_style_hud"]
+[ext_resource type="Shader" uid="uid://0m60c6obe4vh" path="res://Shaders/StyleFill.gdshader" id="2_fill"]
+[ext_resource type="Texture2D" uid="uid://dr5pxj732ghtd" path="res://Assets/Images/Style_Atlas_3.png" id="3_atlas"]
 
 [sub_resource type="ShaderMaterial" id="rank_material"]
 shader = ExtResource("2_fill")
@@ -23,19 +23,19 @@ region = Rect2(641, 40, 218, 206)
 atlas = ExtResource("3_atlas")
 region = Rect2(641, 40, 218, 206)
 
-[node name="StyleFeedback" type="MarginContainer"]
+[node name="StyleFeedback" type="MarginContainer" unique_id=286081067]
 mouse_filter = 2
 
-[node name="VBox" type="VBoxContainer" parent="."]
+[node name="VBox" type="VBoxContainer" parent="." unique_id=867296563]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="RankRow" type="HBoxContainer" parent="VBox"]
+[node name="RankRow" type="HBoxContainer" parent="VBox" unique_id=1309607610]
 layout_mode = 2
 alignment = 2
 
-[node name="StyleRank" type="TextureRect" parent="VBox/RankRow"]
+[node name="StyleRank" type="TextureRect" parent="VBox/RankRow" unique_id=186721725]
 material = SubResource("rank_material")
 custom_minimum_size = Vector2(52, 52)
 layout_mode = 2
@@ -44,13 +44,13 @@ expand_mode = 1
 stretch_mode = 5
 script = ExtResource("1_style_hud")
 
-[node name="RichTextLabel" type="Label" parent="VBox/RankRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 29
-text = "DORMANT"
+[node name="RichTextLabel" type="Label" parent="VBox/RankRow" unique_id=1642707148]
 visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "DORMANT"
 
-[node name="AuxRect" type="TextureRect" parent="VBox/RankRow"]
+[node name="AuxRect" type="TextureRect" parent="VBox/RankRow" unique_id=902906122]
 visible = false
 material = SubResource("rank_material")
 custom_minimum_size = Vector2(40, 40)
@@ -59,21 +59,21 @@ texture = SubResource("aux_glyph")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="AuxLabel" type="Label" parent="VBox/RankRow"]
+[node name="AuxLabel" type="Label" parent="VBox/RankRow" unique_id=300921865]
+visible = false
 layout_mode = 2
 theme_override_font_sizes/font_size = 25
-visible = false
 
-[node name="ActionList" type="Label" parent="VBox"]
-visible = false
-layout_mode = 2
-theme_override_font_sizes/font_size = 14
-horizontal_alignment = 2
-
-[node name="PayoutLabel" type="Label" parent="VBox"]
+[node name="ActionList" type="Label" parent="VBox" unique_id=303556623]
 visible = false
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 2
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+[node name="PayoutLabel" type="Label" parent="VBox" unique_id=553379217]
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 2
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=1728293728]

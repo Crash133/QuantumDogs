@@ -25,6 +25,7 @@ vertex_color_use_as_albedo = true
 vertex_color_is_srgb = true
 albedo_color = Color(5.260589, 1.6373998, 0.6352409, 1)
 albedo_texture = ExtResource("1_8x4ml")
+billboard_mode = 1
 
 [sub_resource type="QuadMesh" id="burst_mesh"]
 material = SubResource("StandardMaterial3D_tkd5o")

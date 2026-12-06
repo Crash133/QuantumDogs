@@ -1,21 +1,25 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://daslg2g2308me"]
 
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/BigSword/DefaultMaterial_BaseColor.1001.png" id="basecolor"]
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/BigSword/DefaultMaterial_Normal.1001.png" id="normal"]
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/BigSword/DefaultMaterial_Roughness.1001.png" id="roughness"]
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/BigSword/DefaultMaterial_Metallic.1001.png" id="metallic"]
+[ext_resource type="Texture2D" uid="uid://co8succmbt5lb" path="res://Assets/Objects/Exports/BigSword/DefaultMaterial_Emission.1001.png" id="2_4ad6j"]
+[ext_resource type="Texture2D" uid="uid://bghqolyhfct5n" path="res://Assets/Objects/Exports/BigSword/DefaultMaterial_Displacement.1001.png" id="3_31w11"]
+[ext_resource type="Texture2D" uid="uid://dfnxtmib2gval" path="res://Assets/Objects/Exports/BigSword/DefaultMaterial_BaseColor.1001.png" id="basecolor"]
+[ext_resource type="Texture2D" uid="uid://c0evfbkayf6e2" path="res://Assets/Objects/Exports/BigSword/DefaultMaterial_Metallic.1001.png" id="metallic"]
+[ext_resource type="Texture2D" uid="uid://b0sqvc83gdvbs" path="res://Assets/Objects/Exports/BigSword/DefaultMaterial_Normal.1001.png" id="normal"]
+[ext_resource type="Texture2D" uid="uid://ct8esq5gqt2x0" path="res://Assets/Objects/Exports/BigSword/DefaultMaterial_Roughness.1001.png" id="roughness"]
 
 [resource]
 resource_name = "greatsword"
 albedo_texture = ExtResource("basecolor")
 metallic = 0.6
 metallic_texture = ExtResource("metallic")
-metallic_texture_channel = 0
-roughness = 1.0
 roughness_texture = ExtResource("roughness")
-roughness_texture_channel = 0
+emission_enabled = true
+emission_energy_multiplier = 13.51
+emission_texture = ExtResource("2_4ad6j")
 normal_enabled = true
 normal_texture = ExtResource("normal")
-texture_filter = 5
 rim_enabled = true
 rim = 0.35
+heightmap_enabled = true
+heightmap_texture = ExtResource("3_31w11")
+texture_filter = 5

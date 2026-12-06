@@ -1,38 +1,36 @@
 extends Node3D
 
-## Short expanding ring for a successful execution shockwave. It is presentation
-## only: it has no collision shapes, gameplay scripts, or global time effects.
+## Explosion for a successful execution shockwave. Presentation only: it has no
+## collision shapes, gameplay scripts, or global time effects.
 
-@export_range(0.05, 2.0, 0.01, "suffix:s") var lifetime_seconds: float = 0.34
-@export var ring_color: Color = Color(0.72, 0.91, 1.0, 0.82)
+## How long the effect lives before it is removed. Match it to the explosion's longest particle.
+@export_range(0.05, 10.0, 0.01, "suffix:s") var lifetime_seconds: float = 1.5
+## Radius, in meters, that the explosion covers at scale 1. Adjust it until it looks right.
+@export_range(0.1, 20.0, 0.1, "suffix:m") var native_radius: float = 2.0
 
-@onready var ring: MeshInstance3D = $Ring
+@onready var nuke: Node3D = $VFXNukeExplosion_01
 
 var _elapsed := 0.0
 var _radius := 4.0
-var _material: StandardMaterial3D
 
 func configure(radius: float) -> void:
 	_radius = maxf(0.0, radius)
+	if is_node_ready():
+		_apply_scale()
 
 func _ready() -> void:
-	_material = (ring.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
-	ring.material_override = _material
-	_update_ring(0.0)
+	_apply_scale()
+	# The Binbun controller exposes "emitting"; harmless if the property does not exist.
+	if nuke != null and "emitting" in nuke:
+		nuke.set("emitting", true)
 
 func _process(delta: float) -> void:
 	_elapsed += maxf(0.0, delta)
-	var progress := clampf(_elapsed / maxf(0.001, lifetime_seconds), 0.0, 1.0)
-	_update_ring(progress)
-	if progress >= 1.0:
+	if _elapsed >= lifetime_seconds:
 		queue_free()
 
-func _update_ring(progress: float) -> void:
-	var eased := 1.0 - pow(1.0 - progress, 2.0)
-	var extent := maxf(0.025, _radius * eased)
-	if is_instance_valid(ring):
-		ring.scale = Vector3(extent, 1.0, extent)
-	if is_instance_valid(_material):
-		var color := ring_color
-		color.a *= 1.0 - progress
-		_material.albedo_color = color
+func _apply_scale() -> void:
+	if nuke == null:
+		return
+	var factor := maxf(0.01, _radius / maxf(0.01, native_radius))
+	nuke.scale = Vector3.ONE * factor

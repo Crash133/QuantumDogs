@@ -152,4 +152,3 @@ func _reachable_nodes(ids: Dictionary) -> Dictionary:
 			if edge != null and ids.has(edge.target) and not reachable.has(edge.target):
 				pending.append(edge.target)
 	return reachable
-

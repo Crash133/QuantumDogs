@@ -1,19 +1,23 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://g5kq3mr0yfw2"]
 
-[node name="DefeatSummary" type="Control"]
+[node name="DefeatSummary" type="Control" unique_id=333260651]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 
-[node name="Shade" type="ColorRect" parent="."]
+[node name="Shade" type="ColorRect" parent="." unique_id=843422750]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0.015, 0.025, 0.04, 0.90)
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.015, 0.025, 0.04, 0.9)
 
-[node name="Column" type="VBoxContainer" parent="."]
+[node name="Column" type="VBoxContainer" parent="." unique_id=2074957313]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -24,33 +28,35 @@ offset_left = -260.0
 offset_top = -180.0
 offset_right = 260.0
 offset_bottom = 180.0
+grow_horizontal = 2
+grow_vertical = 2
 theme_override_constants/separation = 14
 alignment = 1
 
-[node name="Title" type="Label" parent="Column"]
+[node name="Title" type="Label" parent="Column" unique_id=1676192200]
 layout_mode = 2
 theme_override_font_sizes/font_size = 40
 text = "RUN ENDED"
 horizontal_alignment = 1
 
-[node name="DepthLabel" type="Label" parent="Column"]
+[node name="DepthLabel" type="Label" parent="Column" unique_id=585116930]
 layout_mode = 2
 theme_override_font_sizes/font_size = 26
 text = "DEPTH REACHED: 0"
 horizontal_alignment = 1
 
-[node name="StylePointsLabel" type="Label" parent="Column"]
+[node name="StylePointsLabel" type="Label" parent="Column" unique_id=1028614460]
 layout_mode = 2
 theme_override_font_sizes/font_size = 22
 text = "STYLE POINTS EARNED: 0"
 horizontal_alignment = 1
 
-[node name="ContinueReason" type="Label" parent="Column"]
+[node name="ContinueReason" type="Label" parent="Column" unique_id=2123800322]
 layout_mode = 2
 text = "Continue is unavailable after defeat."
 horizontal_alignment = 1
 
-[node name="ReturnToMenuButton" type="Button" parent="Column"]
+[node name="ReturnToMenuButton" type="Button" parent="Column" unique_id=1068807391]
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 text = "RETURN TO MENU"

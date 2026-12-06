@@ -1,11 +1,9 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=3 uid="uid://bgl2xv6xarqod"]
 
-[ext_resource type="ArrayMesh" path="res://Assets/Objects/Exports/CombatWeapons/saber.obj" id="1_mesh"]
+[ext_resource type="ArrayMesh" uid="uid://bqqxlsnblg8yq" path="res://Assets/Objects/Exports/CombatWeapons/saber.obj" id="1_mesh"]
 [ext_resource type="Material" path="res://Resources/Materials/saber.tres" id="2_mat"]
-[ext_resource type="Script" path="res://Scripts/Combat/weapon_unit.gd" id="3_unit"]
-[ext_resource type="Script" path="res://Scripts/Combat/weapon_hitbox_marker.gd" id="4_marker"]
-
-
+[ext_resource type="Script" uid="uid://cmtg8mme057p7" path="res://Scripts/Combat/weapon_unit.gd" id="3_unit"]
+[ext_resource type="Script" uid="uid://c4inwedy701rb" path="res://Scripts/Combat/weapon_hitbox_marker.gd" id="4_marker"]
 
 [node name="Saber" type="Node3D" unique_id=650771843]
 
@@ -13,19 +11,21 @@
 material_override = ExtResource("2_mat")
 mesh = ExtResource("1_mesh")
 
-[node name="PrimaryUnit" type="Node3D" parent="." node_paths=PackedStringArray("tip", "grip", "orientation_guide")]
+[node name="PrimaryUnit" type="Node3D" parent="." unique_id=1670556963 node_paths=PackedStringArray("tip", "grip", "orientation_guide")]
 script = ExtResource("3_unit")
 unit_id = &"primary"
 tip = NodePath("Tip")
 grip = NodePath("Grip")
 orientation_guide = NodePath("OrientationGuide")
 
-[node name="Grip" type="Node3D" parent="PrimaryUnit"]
+[node name="Grip" type="Node3D" parent="PrimaryUnit" unique_id=1592531047]
 
-[node name="Tip" type="Node3D" parent="PrimaryUnit"]
+[node name="Tip" type="Node3D" parent="PrimaryUnit" unique_id=1745309476]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
 
-[node name="OrientationGuide" type="Node3D" parent="PrimaryUnit"]
-[node name="PrimaryHitbox" type="Node3D" parent="PrimaryUnit"]
+[node name="OrientationGuide" type="Node3D" parent="PrimaryUnit" unique_id=1437158674]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, 0)
+
+[node name="PrimaryHitbox" type="Node3D" parent="PrimaryUnit" unique_id=1411981707]
 script = ExtResource("4_marker")
 marker_id = &"primary"

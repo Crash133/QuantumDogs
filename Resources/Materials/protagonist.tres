@@ -1,19 +1,23 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://dkb1e1nqnqm6g"]
 
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/Saber/DefaultMaterial_BaseColor.1001.png" id="basecolor"]
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/Saber/DefaultMaterial_Normal.1001.png" id="normal"]
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/Saber/DefaultMaterial_Roughness.1001.png" id="roughness"]
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/Saber/DefaultMaterial_Metallic.1001.png" id="metallic"]
+[ext_resource type="Texture2D" uid="uid://sljg8sbdk3j2" path="res://Assets/Objects/Exports/Lace/DefaultMaterial_Emission.1001.png" id="2_avxu3"]
+[ext_resource type="Texture2D" uid="uid://cbvpv14kuxjr" path="res://Assets/Objects/Exports/Lace/DefaultMaterial_Displacement.1001.png" id="3_cwuj6"]
+[ext_resource type="Texture2D" uid="uid://cv0y51ymklxu7" path="res://Assets/Objects/Exports/Saber/DefaultMaterial_BaseColor.1001.png" id="basecolor"]
+[ext_resource type="Texture2D" uid="uid://36yhaikhpdbc" path="res://Assets/Objects/Exports/Saber/DefaultMaterial_Metallic.1001.png" id="metallic"]
+[ext_resource type="Texture2D" uid="uid://bggvg1un4vstc" path="res://Assets/Objects/Exports/Saber/DefaultMaterial_Normal.1001.png" id="normal"]
+[ext_resource type="Texture2D" uid="uid://dgjpitc4o75bb" path="res://Assets/Objects/Exports/Saber/DefaultMaterial_Roughness.1001.png" id="roughness"]
 
 [resource]
 resource_name = "protagonist"
 albedo_texture = ExtResource("basecolor")
 metallic = 0.5
 metallic_texture = ExtResource("metallic")
-metallic_texture_channel = 0
-roughness = 1.0
 roughness_texture = ExtResource("roughness")
-roughness_texture_channel = 0
+emission_enabled = true
+emission_energy_multiplier = 6.28
+emission_texture = ExtResource("2_avxu3")
 normal_enabled = true
 normal_texture = ExtResource("normal")
+heightmap_enabled = true
+heightmap_texture = ExtResource("3_cwuj6")
 texture_filter = 5

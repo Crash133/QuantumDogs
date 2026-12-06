@@ -22,7 +22,12 @@ signal loadout_changed
 @export var weapons: Array[WeaponData] = []
 @export var active_weapon_index: int = 0
 var revolver_available: bool = true
-@export var battery_drain_enabled: bool = true
+@export var battery_drain_enabled: bool = true:
+	set(value):
+		if value and not battery_drain_enabled and battery != null:
+			battery.ramp_multiplier = 1.0
+			battery.inactive_ticks = 0
+		battery_drain_enabled = value
 @export var targeting_service: TargetingService
 @export var targeting_service_path: NodePath
 ## Each switch action always selects the same weapon, whatever the loadout order.
@@ -215,6 +220,7 @@ func step(pressed_actions: Array[StringName] = [], block_held: bool = false) -> 
 	var priority_cancel_handled := _process_priority_cancel()
 	if not priority_cancel_handled and input_buffer.has_valid(&"dash", tick) and _try_dash():
 		input_buffer.consume(&"dash", tick)
+		Audio.play(&"dash")
 	if priority_cancel_handled and block_held and state not in [State.STAGGERED, State.EXECUTING, State.DASHING, State.DEAD]:
 		state = State.BLOCKING
 	if state == State.DEAD:
@@ -230,6 +236,7 @@ func step(pressed_actions: Array[StringName] = [], block_held: bool = false) -> 
 				_process_combat_inputs()
 		if state != State.AERIAL_FOLLOW and input_buffer.has_valid(&"execute", tick) and _try_execute_target():
 			input_buffer.consume(&"execute", tick)
+			Audio.play(&"execute")
 	if _dash_ticks_left > 0 and not _dash_started_this_tick:
 		_dash_ticks_left -= 1
 		if _dash_ticks_left == 0 and state == State.DASHING:
@@ -410,6 +417,7 @@ func _process_weapon_switches() -> void:
 			continue
 		if switch_weapon(index):
 			input_buffer.consume(action, tick)
+			Audio.play(&"weapon_switch")
 			return
 
 func switch_weapon(index: int) -> bool:
@@ -607,6 +615,7 @@ func _try_execute_target() -> bool:
 		return false
 	combo.cancel()
 	state = State.EXECUTING
+	Audio.play(&"execute")
 	return true
 
 ## Animation-free execution (tuning.execution_animation_enabled off): kill now, then shockwave.

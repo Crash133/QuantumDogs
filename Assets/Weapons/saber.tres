@@ -4,7 +4,7 @@
 [ext_resource type="Script" path="res://Scripts/Combat/combo_edge.gd" id="2_uc5xs"]
 [ext_resource type="Script" path="res://Scripts/Combat/hit_spec.gd" id="3_18wm2"]
 [ext_resource type="Script" path="res://Scripts/Combat/combo_graph.gd" id="4_ro0gy"]
-[ext_resource type="PackedScene" path="res://Scenes/Weapons/saber.tscn" id="5_lyc7b"]
+[ext_resource type="PackedScene" uid="uid://bgl2xv6xarqod" path="res://Scenes/Weapons/saber.tscn" id="5_lyc7b"]
 [ext_resource type="Script" path="res://Scripts/Combat/weapon_data.gd" id="6_i1gls"]
 [ext_resource type="Script" uid="uid://c0sry7v5hmkgk" path="res://Scripts/Combat/combo_cancel_window.gd" id="7_ri1yn"]
 [ext_resource type="PackedScene" uid="uid://bqgixi31gejoa" path="res://Assets/Objects/LaceGame.glb" id="7_saber_rig"]

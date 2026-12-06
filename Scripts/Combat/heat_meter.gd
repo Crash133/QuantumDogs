@@ -76,4 +76,3 @@ func start_stagger() -> void:
 
 func is_staggered() -> bool:
 	return stagger_ticks_left > 0
-

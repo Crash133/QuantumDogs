@@ -39,6 +39,7 @@ func _process_body(_delta: float) -> void:
 
 
 func _ready() -> void:
+	add_to_group("player")
 	_apply_body_scale()
 	_time_domains = get_tree().get_first_node_in_group("combat_time_domains") as Node
 	_action_leases = get_tree().get_first_node_in_group("combat_action_leases") as Node

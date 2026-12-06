@@ -1,19 +1,23 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bxbl1ntyl6lrj"]
 
-[node name="ConfirmPanel" type="Control"]
+[node name="ConfirmPanel" type="Control" unique_id=1952964985]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 
-[node name="Shade" type="ColorRect" parent="."]
+[node name="Shade" type="ColorRect" parent="." unique_id=1116242851]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0.015, 0.025, 0.04, 0.90)
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.015, 0.025, 0.04, 0.9)
 
-[node name="Column" type="VBoxContainer" parent="."]
+[node name="Column" type="VBoxContainer" parent="." unique_id=117396400]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -24,27 +28,30 @@ offset_left = -250.0
 offset_top = -128.0
 offset_right = 250.0
 offset_bottom = 128.0
+grow_horizontal = 2
+grow_vertical = 2
 theme_override_constants/separation = 12
 alignment = 1
 
-[node name="Title" type="Label" parent="Column"]
+[node name="Title" type="Label" parent="Column" unique_id=1754271477]
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
 text = "REPLACE ACTIVE RUN?"
 horizontal_alignment = 1
 
-[node name="Body" type="Label" parent="Column"]
+[node name="Body" type="Label" parent="Column" unique_id=1812788627]
 layout_mode = 2
-text = "The current level checkpoint will be replaced. Permanent upgrades are kept."
+text = "The current level checkpoint 
+will be replaced."
 horizontal_alignment = 1
 autowrap_mode = 2
 
-[node name="ConfirmButton" type="Button" parent="Column"]
+[node name="ConfirmButton" type="Button" parent="Column" unique_id=799952200]
 custom_minimum_size = Vector2(0, 50)
 layout_mode = 2
 text = "START NEW RUN"
 
-[node name="CancelButton" type="Button" parent="Column"]
+[node name="CancelButton" type="Button" parent="Column" unique_id=1343430300]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 text = "CANCEL"

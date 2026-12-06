@@ -23,6 +23,7 @@ extends Node3D
 ## Game Feel: authored child; bound to this run's real player, camera, Style and encounter.
 @export var feedback: FeedbackDirector
 @export var camera_rig: CameraRig
+var simulation_shell: SimulationShell
 
 func _ready() -> void:
 	if hit_manager == null or player == null or style_system == null or run == null:
@@ -34,6 +35,9 @@ func _ready() -> void:
 		run.build_policy = combat_build_policy
 	var startup_catalog := run.catalog if run.catalog != null else IntegrationContent.make_catalog()
 	run.setup(self, player, style_system, startup_catalog)
+	_create_simulation_shell(run, self)
+	_connect_shop_transition(run)
+	_connect_audio(run)
 	_bind_feedback()
 	if autostart:
 		if not continue_saved_run or not run.continue_run():
@@ -50,3 +54,49 @@ func _bind_feedback() -> void:
 	feedback.bind_hit_adapter(player.get_node_or_null("CombatHitAdapter"))
 	feedback.bind_player(player)
 	feedback.bind_run(run)
+	
+func _create_simulation_shell(run_controller: RunController, world: Node3D) -> void:
+	simulation_shell = SimulationShell.new()
+	simulation_shell.name = "SimulationShell"
+	simulation_shell.void_shader = preload("res://Shaders/void_shell.gdshader")
+	simulation_shell.matrix_shader = preload("res://Shaders/matrix_shell.gdshader")
+	world.add_child(simulation_shell)
+	run_controller.level_started.connect(_on_level_started.bind(run_controller))
+	run_controller.run_ended.connect(_on_run_ended_shell)
+
+func _on_level_started(depth: int, _context: StageContext, run_controller: RunController) -> void:
+	# Centraliza o cubo na arena nova; depth - 1 assume que o primeiro nível é 1.
+	if is_instance_valid(run_controller.arena):
+		simulation_shell.global_position = run_controller.arena.global_position
+	simulation_shell.set_depth(depth - 1)
+
+func _on_run_ended_shell(_summary: Dictionary) -> void:
+	simulation_shell.set_depth(0, true)
+	
+func _connect_shop_transition(run_controller: RunController) -> void:
+	run.director.stage_cleared.connect(func() -> void:
+		var t := _shop_transition()
+		if t != null: t.cover())
+	run_controller.level_started.connect(func(_depth: int, _ctx: StageContext) -> void:
+		var t := _shop_transition()
+		if t != null: t.reveal())
+	run_controller.run_ended.connect(func(_summary: Dictionary) -> void:
+		var t := _shop_transition()
+		if t != null: t.reveal(true))
+
+func _shop_transition() -> ShopTransition:
+	return get_tree().get_first_node_in_group("shop_transition") as ShopTransition
+	
+func _connect_audio(run_controller: RunController) -> void:
+	run_controller.director.stage_cleared.connect(func() -> void:
+		Audio.play(&"stage_clear")
+		Audio.set_music_muffled(true))
+	run_controller.reward_offered.connect(func(_offer: Dictionary) -> void:
+		Audio.play(&"shop_open"))
+	run_controller.level_started.connect(func(depth: int, _ctx: StageContext) -> void:
+		Audio.set_music_muffled(false)
+		Audio.play(&"level_start")
+		Audio.play_music(Audio.music_for_depth(depth)))
+	run_controller.run_ended.connect(func(_summary: Dictionary) -> void:
+		Audio.set_music_muffled(false)
+		Audio.stop_music(1.5))

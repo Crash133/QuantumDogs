@@ -1,21 +1,25 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://dc2i71prfl21k"]
 
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/RocketLance/DefaultMaterial_BaseColor.1001.png" id="basecolor"]
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/RocketLance/DefaultMaterial_Normal.1001.png" id="normal"]
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/RocketLance/DefaultMaterial_Roughness.1001.png" id="roughness"]
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/RocketLance/DefaultMaterial_Metallic.1001.png" id="metallic"]
+[ext_resource type="Texture2D" uid="uid://ctean2dqkafmy" path="res://Assets/Objects/Exports/RocketLance/DefaultMaterial_Emission.1001.png" id="2_dkv6f"]
+[ext_resource type="Texture2D" uid="uid://csxqeut62cnxh" path="res://Assets/Objects/Exports/RocketLance/DefaultMaterial_Displacement.1001.png" id="3_blys8"]
+[ext_resource type="Texture2D" uid="uid://dt6w74xlt8u34" path="res://Assets/Objects/Exports/RocketLance/DefaultMaterial_BaseColor.1001.png" id="basecolor"]
+[ext_resource type="Texture2D" uid="uid://6e8ua83u32u8" path="res://Assets/Objects/Exports/RocketLance/DefaultMaterial_Metallic.1001.png" id="metallic"]
+[ext_resource type="Texture2D" uid="uid://dyar5rudm6vme" path="res://Assets/Objects/Exports/RocketLance/DefaultMaterial_Normal.1001.png" id="normal"]
+[ext_resource type="Texture2D" uid="uid://c7ntm0xqinu7p" path="res://Assets/Objects/Exports/RocketLance/DefaultMaterial_Roughness.1001.png" id="roughness"]
 
 [resource]
 resource_name = "rocket_lance"
 albedo_texture = ExtResource("basecolor")
 metallic = 0.6
 metallic_texture = ExtResource("metallic")
-metallic_texture_channel = 0
-roughness = 1.0
 roughness_texture = ExtResource("roughness")
-roughness_texture_channel = 0
+emission_enabled = true
+emission_energy_multiplier = 6.36
+emission_texture = ExtResource("2_dkv6f")
 normal_enabled = true
 normal_texture = ExtResource("normal")
-texture_filter = 5
 rim_enabled = true
 rim = 0.35
+heightmap_enabled = true
+heightmap_texture = ExtResource("3_blys8")
+texture_filter = 5

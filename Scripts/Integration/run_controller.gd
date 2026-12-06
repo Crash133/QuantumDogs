@@ -43,6 +43,7 @@ var director: EncounterDirector
 var cinematic: PlaceholderDownedCinematic
 var context: StageContext
 var arena: Node3D
+var simulation_shell: SimulationShell
 var last_generation_diagnostics: Dictionary = {}
 var style_points_earned: float = 0.0
 var last_flow_error: String = ""
@@ -101,6 +102,7 @@ func setup(world_node: Node3D, player_node: Player, style_node: Node, run_catalo
 		# Narrow fallback for bare RunController test fixtures.
 		add_child(cinematic)
 	coordinator.service = service
+	coordinator.player = player
 	coordinator.show_reward.connect(func(offer: Dictionary) -> void:
 		var pending_error := checkpoint_store.mark_reward_pending()
 		if pending_error != OK:
@@ -117,6 +119,16 @@ func setup(world_node: Node3D, player_node: Player, style_node: Node, run_catalo
 	var events := get_node_or_null("/root/CombatEvents")
 	if events != null:
 		events.player_died.connect(_on_player_died)
+		
+	simulation_shell = SimulationShell.new()
+	simulation_shell.name = "SimulationShell"
+	simulation_shell.void_shader = preload("res://Shaders/void_shell.gdshader")
+	simulation_shell.matrix_shader = preload("res://Shaders/matrix_shell.gdshader")
+	add_child(simulation_shell)
+	level_started.connect(func(depth: int, _ctx: StageContext) -> void:
+		simulation_shell.set_depth(depth - 1))
+	run_ended.connect(func(_summary: Dictionary) -> void:
+		simulation_shell.set_depth(0, true))
 
 func start_new_run(mode: StringName, seed: int) -> bool:
 	var prepared := _prepare_new_game(mode, seed)

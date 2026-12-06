@@ -386,6 +386,7 @@ func _on_combat_staggered(duration: int) -> void:
 
 
 func _on_health_component_died(amount: float) -> void:
+	Audio.play(&"enemy_die", global_position)
 	if reactions != null:
 		reactions.mark_defeated()
 	if not _terminal:

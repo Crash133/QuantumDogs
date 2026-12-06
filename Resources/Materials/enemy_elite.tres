@@ -1,19 +1,23 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://kai8sygbulfx"]
 
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/EliteEnemy/DefaultMaterial_BaseColor.1001.png" id="basecolor"]
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/EliteEnemy/DefaultMaterial_Normal.1001.png" id="normal"]
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/EliteEnemy/DefaultMaterial_Roughness.1001.png" id="roughness"]
-[ext_resource type="Texture2D" path="res://Assets/Objects/Exports/EliteEnemy/DefaultMaterial_Metallic.1001.png" id="metallic"]
+[ext_resource type="Texture2D" uid="uid://dkfwh07jo4lnx" path="res://Assets/Objects/Exports/EliteEnemy/DefaultMaterial_Emission.1001.png" id="2_l7gug"]
+[ext_resource type="Texture2D" uid="uid://be85bb2niopra" path="res://Assets/Objects/Exports/EliteEnemy/DefaultMaterial_Displacement.1001.png" id="3_hop15"]
+[ext_resource type="Texture2D" uid="uid://bult4o1puq5ws" path="res://Assets/Objects/Exports/EliteEnemy/DefaultMaterial_BaseColor.1001.png" id="basecolor"]
+[ext_resource type="Texture2D" uid="uid://ckb4rq2hu0fve" path="res://Assets/Objects/Exports/EliteEnemy/DefaultMaterial_Metallic.1001.png" id="metallic"]
+[ext_resource type="Texture2D" uid="uid://bg2c5qr5b6xb1" path="res://Assets/Objects/Exports/EliteEnemy/DefaultMaterial_Normal.1001.png" id="normal"]
+[ext_resource type="Texture2D" uid="uid://bldpybti2rxu4" path="res://Assets/Objects/Exports/EliteEnemy/DefaultMaterial_Roughness.1001.png" id="roughness"]
 
 [resource]
 resource_name = "enemy_elite"
 albedo_texture = ExtResource("basecolor")
 metallic = 0.5
 metallic_texture = ExtResource("metallic")
-metallic_texture_channel = 0
-roughness = 1.0
 roughness_texture = ExtResource("roughness")
-roughness_texture_channel = 0
+emission_enabled = true
+emission_energy_multiplier = 12.49
+emission_texture = ExtResource("2_l7gug")
 normal_enabled = true
 normal_texture = ExtResource("normal")
+heightmap_enabled = true
+heightmap_texture = ExtResource("3_hop15")
 texture_filter = 5

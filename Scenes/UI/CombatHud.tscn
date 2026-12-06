@@ -1,19 +1,24 @@
 [gd_scene format=3 uid="uid://dk38re0sjk2y2"]
 
+[ext_resource type="Texture2D" uid="uid://cnsh3lwwpqg8m" path="res://Assets/UI/InputPrompts/keyboard_1_outline.png" id="1_rn3f5"]
 [ext_resource type="Texture2D" uid="uid://bidym4b2crg8f" path="res://Assets/FrontEndPrototype/Textures/Mantis.png" id="3_bcns5"]
+[ext_resource type="Texture2D" uid="uid://cl05g2c3bmxr" path="res://Assets/UI/InputPrompts/keyboard_2_outline.png" id="3_m5rg1"]
 [ext_resource type="Texture2D" uid="uid://d3v0jfpatsm8q" path="res://Assets/FrontEndPrototype/Textures/Lance.png" id="4_d65p1"]
 [ext_resource type="Texture2D" uid="uid://c0dmntty54a7t" path="res://Assets/FrontEndPrototype/Textures/dpad.png" id="5_2ij20"]
 [ext_resource type="Texture2D" uid="uid://lhsm1ki2fqu7" path="res://Assets/FrontEndPrototype/Textures/Sword.png" id="6_84nwx"]
 [ext_resource type="Texture2D" uid="uid://befvkrwukrtro" path="res://Assets/FrontEndPrototype/Textures/Saber.png" id="7_3ldhc"]
+[ext_resource type="Texture2D" uid="uid://dbdu7fd7jxno5" path="res://Assets/UI/InputPrompts/keyboard_3_outline.png" id="7_6pd8m"]
 [ext_resource type="Script" uid="uid://jse11kj1603n" path="res://Scripts/UI/input_prompt_row.gd" id="8_2o71q"]
-[ext_resource type="PackedScene" path="res://Scenes/UI/StyleFeedback.tscn" id="8_style_feedback"]
+[ext_resource type="PackedScene" uid="uid://rwh8sv5bo6ww" path="res://Scenes/UI/StyleFeedback.tscn" id="8_style_feedback"]
 [ext_resource type="FontFile" uid="uid://il3ofageoubn" path="res://Assets/FrontEndPrototype/Xirod.otf" id="9_font"]
 [ext_resource type="Texture2D" uid="uid://l7ktkhrawii7" path="res://Assets/UI/InputPrompts/keyboard_shift_outline.png" id="9_jqn6u"]
+[ext_resource type="Texture2D" uid="uid://dlwl6sb777ifd" path="res://Assets/UI/InputPrompts/keyboard_4_outline.png" id="9_wdy7o"]
 [ext_resource type="Texture2D" uid="uid://dgxk2eehi36je" path="res://Assets/UI/InputPrompts/mouse_left_outline.png" id="10_4dyek"]
 [ext_resource type="Script" uid="uid://dukuibe4cv4jd" path="res://Scripts/UI/segmented_progress_bar.gd" id="10_segments"]
 [ext_resource type="Texture2D" uid="uid://b7wmlkchmpaqq" path="res://Assets/UI/InputPrompts/keyboard_alt_outline.png" id="11_jdile"]
 [ext_resource type="Script" uid="uid://pqsapwqugyqh" path="res://Scripts/UI/low_battery_icon.gd" id="11_low_icon"]
 [ext_resource type="Script" uid="uid://b4b26qcyd44n5" path="res://Scripts/UI/revolver_chamber.gd" id="12_chamber"]
+[ext_resource type="Texture2D" uid="uid://jqynixo01esc" path="res://Assets/UI/InputPrompts/keyboard_q_outline.png" id="18_m5rg1"]
 
 [sub_resource type="StyleBoxFlat" id="panel_dark"]
 content_margin_left = 9.0
@@ -68,10 +73,10 @@ layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
-offset_left = 5.0
-offset_top = -213.0
-offset_right = 242.0
-offset_bottom = -24.0
+offset_left = 15.999999
+offset_top = -261.0
+offset_right = 370.83868
+offset_bottom = 26.096802
 grow_vertical = 0
 scale = Vector2(0.62, 0.62)
 pivot_offset = Vector2(0, 189)
@@ -82,15 +87,39 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 28.0
-offset_top = -19.0
-offset_right = -9.0
-offset_bottom = -8.0
+offset_left = 22.580647
+offset_top = -33.58067
+offset_right = 72.6774
+offset_bottom = 46.774124
 grow_horizontal = 2
 grow_vertical = 2
-columns = 3
+columns = 5
+
+[node name="Control9" type="Control" parent="WeaponPanel/GridContainer" unique_id=1454359622]
+custom_minimum_size = Vector2(50, 50)
+layout_mode = 2
+
+[node name="Control10" type="Control" parent="WeaponPanel/GridContainer" unique_id=1619327182]
+custom_minimum_size = Vector2(50, 50)
+layout_mode = 2
+
+[node name="TextureRect3" type="TextureRect" parent="WeaponPanel/GridContainer" unique_id=74072779]
+layout_mode = 2
+texture = ExtResource("1_rn3f5")
 
 [node name="Control" type="Control" parent="WeaponPanel/GridContainer" unique_id=767207690]
+custom_minimum_size = Vector2(50, 50)
+layout_mode = 2
+
+[node name="Control11" type="Control" parent="WeaponPanel/GridContainer" unique_id=35854389]
+custom_minimum_size = Vector2(50, 50)
+layout_mode = 2
+
+[node name="Control12" type="Control" parent="WeaponPanel/GridContainer" unique_id=1749871231]
+custom_minimum_size = Vector2(50, 50)
+layout_mode = 2
+
+[node name="Control5" type="Control" parent="WeaponPanel/GridContainer" unique_id=1936580306]
 custom_minimum_size = Vector2(50, 50)
 layout_mode = 2
 
@@ -100,14 +129,21 @@ texture = ExtResource("3_bcns5")
 expand_mode = 3
 stretch_mode = 5
 
+[node name="Control6" type="Control" parent="WeaponPanel/GridContainer" unique_id=331054434]
+custom_minimum_size = Vector2(50, 50)
+layout_mode = 2
+
 [node name="Control2" type="Control" parent="WeaponPanel/GridContainer" unique_id=862671201]
 layout_mode = 2
 
-[node name="Lance" type="TextureRect" parent="WeaponPanel/GridContainer" unique_id=154651007]
+[node name="TextureRect" type="TextureRect" parent="WeaponPanel/GridContainer" unique_id=1088260373]
 layout_mode = 2
-texture = ExtResource("4_d65p1")
-expand_mode = 5
-stretch_mode = 4
+texture = ExtResource("3_m5rg1")
+
+[node name="Saber" type="TextureRect" parent="WeaponPanel/GridContainer" unique_id=154651007]
+layout_mode = 2
+texture = ExtResource("7_3ldhc")
+expand_mode = 2
 
 [node name="DPad" type="TextureRect" parent="WeaponPanel/GridContainer" unique_id=62255155]
 layout_mode = 2
@@ -115,22 +151,48 @@ texture = ExtResource("5_2ij20")
 expand_mode = 5
 stretch_mode = 4
 
-[node name="Sword" type="TextureRect" parent="WeaponPanel/GridContainer" unique_id=631107856]
+[node name="Lance" type="TextureRect" parent="WeaponPanel/GridContainer" unique_id=631107856]
 layout_mode = 2
-texture = ExtResource("6_84nwx")
+texture = ExtResource("4_d65p1")
 expand_mode = 3
 stretch_mode = 4
+
+[node name="TextureRect2" type="TextureRect" parent="WeaponPanel/GridContainer" unique_id=2146680833]
+layout_mode = 2
+texture = ExtResource("7_6pd8m")
 
 [node name="Control3" type="Control" parent="WeaponPanel/GridContainer" unique_id=154311789]
 layout_mode = 2
 
-[node name="Saber" type="TextureRect" parent="WeaponPanel/GridContainer" unique_id=1150534481]
+[node name="Control7" type="Control" parent="WeaponPanel/GridContainer" unique_id=2046150785]
 layout_mode = 2
-texture = ExtResource("7_3ldhc")
+
+[node name="Sword" type="TextureRect" parent="WeaponPanel/GridContainer" unique_id=1150534481]
+layout_mode = 2
+texture = ExtResource("6_84nwx")
 expand_mode = 4
 stretch_mode = 4
 
 [node name="Control4" type="Control" parent="WeaponPanel/GridContainer" unique_id=1138916292]
+layout_mode = 2
+
+[node name="Control8" type="Control" parent="WeaponPanel/GridContainer" unique_id=1738837712]
+layout_mode = 2
+
+[node name="Control13" type="Control" parent="WeaponPanel/GridContainer" unique_id=137333097]
+layout_mode = 2
+
+[node name="Control14" type="Control" parent="WeaponPanel/GridContainer" unique_id=1143546243]
+layout_mode = 2
+
+[node name="TextureRect4" type="TextureRect" parent="WeaponPanel/GridContainer" unique_id=76832242]
+layout_mode = 2
+texture = ExtResource("9_wdy7o")
+
+[node name="Control15" type="Control" parent="WeaponPanel/GridContainer" unique_id=1127348004]
+layout_mode = 2
+
+[node name="Control16" type="Control" parent="WeaponPanel/GridContainer" unique_id=682448288]
 layout_mode = 2
 
 [node name="RightColumn" type="VBoxContainer" parent="." unique_id=226534822]
@@ -140,10 +202,10 @@ anchor_left = 1.0
 anchor_top = 0.5
 anchor_right = 1.0
 anchor_bottom = 0.5
-offset_left = -252.0
-offset_top = -150.0
+offset_left = -273.0
+offset_top = -247.0
 offset_right = -16.0
-offset_bottom = 150.0
+offset_bottom = -20.0
 grow_horizontal = 0
 grow_vertical = 2
 mouse_filter = 2
@@ -235,8 +297,9 @@ theme_override_constants/separation = 2
 alignment = 2
 
 [node name="@TextureRect@4" type="TextureRect" parent="RightColumn/WeaponStatus/WeaponColumn/DashPrompt/Binding" unique_id=1096067078]
-custom_minimum_size = Vector2(32, 32)
+custom_minimum_size = Vector2(50, 50)
 layout_mode = 2
+size_flags_horizontal = 3
 mouse_filter = 2
 texture = ExtResource("9_jqn6u")
 expand_mode = 1
@@ -263,6 +326,7 @@ alignment = 2
 [node name="@TextureRect@5" type="TextureRect" parent="RightColumn/WeaponStatus/WeaponColumn/LightPrompt/Binding" unique_id=1349179991]
 custom_minimum_size = Vector2(32, 32)
 layout_mode = 2
+size_flags_horizontal = 3
 mouse_filter = 2
 texture = ExtResource("10_4dyek")
 expand_mode = 1
@@ -289,6 +353,7 @@ alignment = 2
 [node name="@TextureRect@6" type="TextureRect" parent="RightColumn/WeaponStatus/WeaponColumn/HeavyPrompt/Binding" unique_id=1199798560]
 custom_minimum_size = Vector2(32, 32)
 layout_mode = 2
+size_flags_horizontal = 3
 mouse_filter = 2
 texture = ExtResource("11_jdile")
 expand_mode = 1
@@ -296,12 +361,14 @@ stretch_mode = 5
 
 [node name="@Label@7" type="Label" parent="RightColumn/WeaponStatus/WeaponColumn/HeavyPrompt/Binding" unique_id=22133112]
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
 text = "+"
 
 [node name="@TextureRect@8" type="TextureRect" parent="RightColumn/WeaponStatus/WeaponColumn/HeavyPrompt/Binding" unique_id=964276344]
 custom_minimum_size = Vector2(32, 32)
 layout_mode = 2
+size_flags_horizontal = 3
 mouse_filter = 2
 texture = ExtResource("10_4dyek")
 expand_mode = 1
@@ -410,6 +477,19 @@ grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
 script = ExtResource("12_chamber")
+
+[node name="TextureRect" type="TextureRect" parent="RevolverChamber" unique_id=2043197875]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -23.0
+offset_top = -38.0
+offset_right = 21.0
+offset_bottom = 4.0
+grow_horizontal = 2
+texture = ExtResource("18_m5rg1")
+expand_mode = 1
 
 [node name="LowBatteryIcon" type="Control" parent="." unique_id=1448790244]
 visible = false
