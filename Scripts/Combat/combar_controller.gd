@@ -334,11 +334,9 @@ func _process_combat_inputs() -> void:
 	if input_buffer.has_valid(&"light", tick):
 		if combo.press(&"light", is_airborne):
 			input_buffer.consume(&"light", tick)
-			_update_attack_direction()
 	elif input_buffer.has_valid(&"heavy", tick):
 		if combo.press(&"heavy", is_airborne):
 			input_buffer.consume(&"heavy", tick)
-			_update_attack_direction()
 	if not revolver_available:
 		input_buffer.consume(&"shoot", tick)
 	elif input_buffer.has_valid(&"shoot", tick) and revolver.fire():
@@ -357,8 +355,6 @@ func _process_priority_cancel() -> bool:
 		candidates.append({"action": &"dodge", "input": &"dash"})
 	if input_buffer.has_valid(&"execute", tick) and combo.can_cancel(&"execute"):
 		candidates.append({"action": &"execute", "input": &"execute"})
-	if input_buffer.has_valid(&"jump", tick) and combo.can_cancel(&"jump"):
-		candidates.append({"action": &"jump", "input": &"jump"})
 	for switch_action in weapon_switch_actions:
 		if input_buffer.has_valid(switch_action, tick) and combo.can_cancel(&"switch"):
 			candidates.append({"action": &"switch", "input": switch_action})
@@ -384,9 +380,6 @@ func _process_priority_cancel() -> bool:
 				if _try_execute_target():
 					input_buffer.consume(candidate.input, tick)
 					return true
-			&"jump":
-				combo.cancel()
-				return true
 			&"switch":
 				var weapon_id: StringName = weapon_switch_actions.get(candidate.input, &"")
 				var index := weapons.find_custom(func(item: WeaponData) -> bool: return item != null and item.id == weapon_id)
@@ -396,7 +389,6 @@ func _process_priority_cancel() -> bool:
 			&"light", &"heavy":
 				if combo.press(candidate.action, is_airborne):
 					input_buffer.consume(candidate.input, tick)
-					_update_attack_direction()
 					return true
 	return false
 
@@ -759,6 +751,8 @@ func _emit_event(event_name: StringName, arguments: Array) -> void:
 	Callable(events, "emit_signal").callv([event_name] + arguments)
 
 func _on_combo_advanced(weapon_id: StringName, node_id: StringName, depth: int) -> void:
+	if depth == 1:
+		_update_attack_direction()
 	air.try_hover(combo.current_node, is_airborne)
 	_emit_event(&"combo_advanced", [weapon_id, node_id, depth])
 

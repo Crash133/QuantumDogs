@@ -18,6 +18,34 @@ var controller: RunController
 var last_flow_error := ""
 var last_mode: StringName = &"Normal"
 var _seed := 0
+var _startup_resources: Array[Resource] = []
+
+## Keep the loaded resources alive so constructors and subsequent runs reuse
+## the same weapon clips and enemy scenes from Godot's cache.
+func prepare_run_resources() -> bool:
+	if not _startup_resources.is_empty():
+		return true
+	var resources: Array[Resource] = []
+	var paths: Array[String] = WeaponCatalog.WEAPON_PATHS.duplicate()
+	paths.append(BOOTSTRAP_SCENE)
+	paths.append_array(EnemyCatalog.SCENE_PATHS.values())
+	for path in paths:
+		if ResourceLoader.load_threaded_request(path) != OK:
+			last_flow_error = "Could not load " + path.get_file()
+			return false
+		var status := ResourceLoader.load_threaded_get_status(path)
+		while status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await get_tree().process_frame
+			status = ResourceLoader.load_threaded_get_status(path)
+		if status != ResourceLoader.THREAD_LOAD_LOADED:
+			last_flow_error = "Could not load " + path.get_file()
+			return false
+		resources.append(ResourceLoader.load_threaded_get(path))
+	for resource in resources:
+		if resource is WeaponData:
+			await CombatPoseMixer.prepare_weapon_clips(resource, get_tree())
+	_startup_resources = resources
+	return true
 
 func continue_available() -> bool:
 	if controller != null and controller.service.run != null and controller.service.run.ended:
@@ -104,6 +132,8 @@ func _ensure_controller() -> bool:
 		return false
 	bootstrap = packed.instantiate() as RunBootstrap
 	bootstrap.autostart = false
+	if bootstrap.run != null:
+		bootstrap.run.catalog = catalog
 	# The front end always processes (menus work while paused); gameplay must freeze with the tree.
 	bootstrap.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(bootstrap)

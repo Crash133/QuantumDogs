@@ -32,7 +32,8 @@ func _ready() -> void:
 		return
 	if combat_build_policy != null:
 		run.build_policy = combat_build_policy
-	run.setup(self, player, style_system, IntegrationContent.make_catalog())
+	var startup_catalog := run.catalog if run.catalog != null else IntegrationContent.make_catalog()
+	run.setup(self, player, style_system, startup_catalog)
 	_bind_feedback()
 	if autostart:
 		if not continue_saved_run or not run.continue_run():

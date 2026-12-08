@@ -27,10 +27,26 @@ var _active_span: Vector2 = Vector2.ZERO
 var _active_duration_ticks: int = 1
 var _last_evaluated_tick: int = 0
 
+## Populate the same clip cache used when equipping a weapon, before gameplay
+## needs the rig. The preview stays outside the scene tree.
+static func prepare_weapon_clips(weapon: WeaponData, tree: SceneTree) -> void:
+	if weapon.character_scene == null:
+		return
+	var rig := weapon.character_scene.instantiate()
+	var players := rig.find_children("*", "AnimationPlayer", true, false)
+	var skeletons := rig.find_children("*", "Skeleton3D", true, false)
+	if not players.is_empty():
+		var mixer := CombatPoseMixer.new()
+		var preview_skeleton := skeletons.front() as Skeleton3D if not skeletons.is_empty() else null
+		await mixer.bind_rig(players.front() as AnimationPlayer, preview_skeleton, weapon.referenced_clips(), tree)
+		mixer.clear()
+		mixer.free()
+	rig.free()
+
 ## Bind to the current weapon rig and cache sanitized runtime-only clip copies.
 ## A non-empty only_clips caches just those clip names (a shared rig carries every
 ## weapon's clips; caching all of them would exceed the track budget).
-func bind_rig(player: AnimationPlayer, bound_skeleton: Skeleton3D, only_clips: PackedStringArray = PackedStringArray()) -> void:
+func bind_rig(player: AnimationPlayer, bound_skeleton: Skeleton3D, only_clips: PackedStringArray = PackedStringArray(), loading_tree: SceneTree = null) -> void:
 	clear()
 	if not is_instance_valid(player):
 		push_error("CombatPoseMixer.bind_rig requires a live AnimationPlayer")
@@ -50,6 +66,7 @@ func bind_rig(player: AnimationPlayer, bound_skeleton: Skeleton3D, only_clips: P
 	var skeleton_path := root.get_path_to(skeleton) if skeleton != null and root != null else NodePath()
 	var cached_clips := 0
 	var cached_tracks := 0
+	var slice_start := Time.get_ticks_usec()
 	for source_library_name in player.get_animation_library_list():
 		var source_library := player.get_animation_library(source_library_name)
 		if source_library == null:
@@ -82,6 +99,9 @@ func bind_rig(player: AnimationPlayer, bound_skeleton: Skeleton3D, only_clips: P
 				_safe_clips[animation_name] = StringName("%s/%s" % [safe_library_name, animation_name])
 			cached_clips += 1
 			cached_tracks += safe_animation.get_track_count()
+			if loading_tree != null and Time.get_ticks_usec() - slice_start >= 4000:
+				await loading_tree.process_frame
+				slice_start = Time.get_ticks_usec()
 		var error := player.add_animation_library(safe_library_name, safe_library)
 		if error != OK:
 			push_error("CombatPoseMixer could not install runtime library %s: error %d" % [safe_library_name, error])
@@ -133,7 +153,7 @@ func evaluate_tick(node_tick: int, duration_ticks: int, delta_seconds: float) ->
 	_last_evaluated_tick = maxi(_last_evaluated_tick, node_tick)
 
 ## Blend back to a locomotion/reaction pose after attack cancellation or completion.
-func blend_to_clip(clip: StringName, blend_seconds: float = 0.1, restart: bool = false) -> bool:
+func blend_to_clip(clip: StringName, blend_seconds: float = 0.1, restart: bool = false, playback_rate: float = 1.0) -> bool:
 	if not is_bound:
 		return false
 	var safe_clip := _safe_clip(clip)
@@ -143,7 +163,7 @@ func blend_to_clip(clip: StringName, blend_seconds: float = 0.1, restart: bool =
 		return true
 	_active_clip = safe_clip
 	_active_span = Vector2(0.0, _clip_length(safe_clip))
-	animation_player.play(safe_clip, blend_seconds, 1.0)
+	animation_player.play(safe_clip, blend_seconds, playback_rate)
 	animation_player.speed_scale = 1.0
 	return true
 

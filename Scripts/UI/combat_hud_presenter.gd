@@ -256,8 +256,11 @@ func _update_encounter() -> void:
 
 func _on_device_changed(device: int) -> void:
 	if hud == null: return
-	_set_text("DashPromptLabel", "DASH  %s" % PromptGlyphs.get_glyph(&"dash", device))
-	_set_text("AttackPromptLabel", "%s  %s" % [PromptGlyphs.get_glyph(&"light", device), PromptGlyphs.get_glyph(&"heavy", device)])
+	var controls := hud.get_node_or_null("RightColumn/WeaponStatus/WeaponColumn")
+	if controls != null:
+		for row in controls.get_children():
+			if row.has_method("refresh"):
+				row.refresh(device)
 
 func _label(path: String) -> Label:
 	return hud.get_node_or_null(path) as Label

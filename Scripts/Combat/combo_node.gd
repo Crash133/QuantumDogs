@@ -16,7 +16,9 @@ extends Resource
 @export var edges: Array[ComboEdge] = []
 @export var hit_specs: Array[HitSpec] = []
 @export_range(0.0, 1.0) var magnetism: float = 0.0
-@export var lunge_distance: float = 0.0
+## Forward travel over this attack, along the facing captured at combo start.
+## Zero plants the player in place. Authored weapon values override this default.
+@export_range(0.0, 10.0, 0.05, "suffix:m") var lunge_distance: float = 0.35
 @export var airborne_ok: bool = true
 @export var suspends_gravity: bool = false
 ## Free-form markers WeaponAbility resources match on (e.g. ghost_drill).

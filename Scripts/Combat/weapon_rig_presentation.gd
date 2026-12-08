@@ -336,7 +336,7 @@ func _mount_contact_motion(skeleton: Skeleton3D) -> void:
 		_contact_motion.reparent(skeleton, false)
 	_contact_motion.transform = Transform3D.IDENTITY
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if _rig_mounted and not (is_instance_valid(visual) and is_instance_valid(animation_player)):
 		_unmount_rig() # Rig freed externally.
 	if not is_instance_valid(animation_player):
@@ -355,13 +355,18 @@ func _physics_process(_delta: float) -> void:
 		_reaction = false
 	var airborne := _controller.is_airborne
 	if airborne and not _airborne:
-		_play_pose(&"jump_start", true)
+		_landing = false
+		if player.velocity.y > 0.0:
+			var clip := _runtime_pose(&"jump_start")
+			if clip != &"" and animation_player.has_animation(clip):
+				var rise_seconds := player.velocity.y / maxf(float(player.GRAVITY), 0.01)
+				var rate := animation_player.get_animation(clip).length / maxf(rise_seconds, delta)
+				_play_pose(&"jump_start", true, rate)
 	elif not airborne and _airborne:
-		_landing = true
-		_play_pose(&"jump_end", true)
+		_landing = _play_pose(&"jump_end", true)
 	_airborne = airborne
 	if airborne:
-		if animation_player.current_animation == _runtime_pose(&"jump_start") and animation_player.is_playing():
+		if player.velocity.y > 0.0 and animation_player.current_animation == _runtime_pose(&"jump_start") and animation_player.is_playing():
 			return
 		_play_pose(&"jump_idle")
 		return
@@ -388,15 +393,15 @@ func _runtime_pose(key: StringName) -> StringName:
 	var clip := _pose(key)
 	return _pose_mixer.runtime_clip_for(clip) if _pose_mixer != null and _pose_mixer.is_bound else clip
 
-func _play_pose(key: StringName, restart: bool = false) -> bool:
+func _play_pose(key: StringName, restart: bool = false, playback_rate: float = 1.0) -> bool:
 	var clip := _pose(key)
 	if clip == &"" or (not animation_player.has_animation(clip) and (_pose_mixer == null or not _pose_mixer.has_clip(clip))):
 		return false
 	if _pose_mixer != null and _pose_mixer.is_bound:
-		return _pose_mixer.blend_to_clip(clip, 0.12, restart)
+		return _pose_mixer.blend_to_clip(clip, 0.12, restart, playback_rate)
 	if restart or animation_player.current_animation != clip or not animation_player.is_playing():
 		animation_player.speed_scale = 1.0
-		animation_player.play(clip)
+		animation_player.play(clip, -1.0, playback_rate)
 		# update_only prevents an authored clip from applying gameplay side effects.
 		animation_player.seek(0.0, true, true)
 	return true

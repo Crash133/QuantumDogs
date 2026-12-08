@@ -14,6 +14,7 @@ const STAGGER := 227.0
 
 var view_model: ProgressionRewardViewModel
 var selected: Array[StringName] = []
+var _single_pick_group: ButtonGroup
 var stats: VBoxContainer
 var choices: Control
 var confirm: Button
@@ -73,6 +74,10 @@ func refresh() -> void:
 		row_node.pressed.connect(func(): view_model.purchase_stat(row.id))
 		stats.add_child(row_node)
 	var locked: bool = view_model.offer.get("selection_complete", false)
+	_single_pick_group = null
+	if view_model.offer.get("required_count", 0) == 1:
+		_single_pick_group = ButtonGroup.new()
+		_single_pick_group.allow_unpress = true
 	for weapon_id in view_model.offer.get("weapons", []):
 		_add_card(weapon_id, "New weapon", _weapon_name(weapon_id), "Added to your loadout for the run.", weapon_id, locked)
 	for card in view_model.offer.get("upgrades", []):
@@ -85,6 +90,7 @@ func refresh() -> void:
 func _add_card(id: StringName, kind: String, title: String, detail: String, weapon_id: StringName, locked: bool) -> void:
 	var card := CARD_SCENE.instantiate() as RewardCard
 	card.toggle_mode = true
+	card.button_group = _single_pick_group
 	card.setup(id, kind, title, detail, weapon_id)
 	card.disabled = locked
 	card.button_pressed = selected.has(id)

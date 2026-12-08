@@ -46,6 +46,8 @@ func _generate(request: RequestType) -> ResultType:
 		if assembly.get("success", false):
 			var result: ResultType = assembly["result"]
 			var validation_errors: Array[String] = ValidatorType.new().validate(request, result.placements, result.spawn_anchors)
+			if slicer.is_valid():
+				await slicer.call()
 			if not validation_errors.is_empty():
 				last_error = "; ".join(validation_errors)
 				if result.root != null:
@@ -136,7 +138,7 @@ func _assemble(request: RequestType, silhouette_id: StringName, rng: RandomNumbe
 	result.root.name = "GeneratedArena"
 	var placements_by_cell := {}
 	var core_transform := Transform3D(Basis.IDENTITY, Vector3.ZERO)
-	var core_placement: PlacementType = _make_placement(core_definition, core_transform, attempt_seed, core_cell, profile.module_unit_size)
+	var core_placement: PlacementType = await _make_placement(core_definition, core_transform, attempt_seed, core_cell, profile.module_unit_size)
 	if core_placement == null:
 		return _assembly_failure(result.root, "Core module scene must have a Node3D root.")
 	result.root.add_child(core_placement.instance)
@@ -165,7 +167,7 @@ func _assemble(request: RequestType, silhouette_id: StringName, rng: RandomNumbe
 		var child_transform: Transform3D = child_socket_target * child_socket.local_transform.affine_inverse()
 		if _overlaps_existing(child_definition, child_transform, result.placements):
 			return _assembly_failure(result.root, "Module overlap at %s." % _cell_key(child_cell))
-		var child_placement := _make_placement(child_definition, child_transform, attempt_seed, child_cell, profile.module_unit_size)
+		var child_placement := await _make_placement(child_definition, child_transform, attempt_seed, child_cell, profile.module_unit_size)
 		if child_placement == null:
 			return _assembly_failure(result.root, "Module '%s' scene must have a Node3D root." % child_definition.module_id)
 		result.root.add_child(child_placement.instance)
@@ -256,7 +258,9 @@ func _make_placement(definition: ModuleType, placement_transform: Transform3D, s
 	if instance == null:
 		return null
 	instance.name = "%s_%d_%d" % [definition.module_id, grid_cell.x, grid_cell.y]
-	if instance.has_method("configure"):
+	if instance is ArenaGroundTile and slicer.is_valid():
+		await instance.configure(seed_value, grid_cell, unit_size, definition.module_id, slicer)
+	elif instance.has_method("configure"):
 		instance.call("configure", seed_value, grid_cell, unit_size, definition.module_id)
 	instance.transform = placement_transform
 	var placement: PlacementType = PlacementType.new()

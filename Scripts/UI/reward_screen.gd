@@ -3,6 +3,7 @@ extends Control
 
 signal closed
 signal pause_requested
+signal waiting_for_arena
 
 var view_model := ProgressionRewardViewModel.new()
 var controller: RunController
@@ -45,11 +46,13 @@ func present(offer: Dictionary, profile_snapshot: Dictionary) -> void:
 
 func set_transition_error(error: String) -> void:
 	view_model.error_message = error
-	if _retry != null: _retry.show()
+	set_retry_available(true)
 	_refresh()
 
 func _refresh() -> void:
 	if not is_node_ready(): return
+	if controller != null and view_model.offer.get("selection_complete", false) and controller.coordinator.state == StageRewardCoordinator.State.WAITING_FOR_ARENA:
+		waiting_for_arena.emit()
 	if _status != null:
 		_status.text = view_model.error_message if not view_model.error_message.is_empty() else ("CHOICE LOCKED • WAITING FOR ARENA" if view_model.offer.get("selection_complete", false) else "SELECT YOUR UPGRADE")
 	if _retry != null:
@@ -58,6 +61,8 @@ func _refresh() -> void:
 
 func _retry_transition() -> void:
 	if controller == null: return
+	if controller.coordinator.state not in [StageRewardCoordinator.State.FAILED, StageRewardCoordinator.State.READY_TO_TRANSITION]: return
+	waiting_for_arena.emit()
 	if _status != null: _status.text = "RETRYING ARENA GENERATION…"
 	if _retry != null: _retry.disabled = true
 	controller.retry_stage_clear()

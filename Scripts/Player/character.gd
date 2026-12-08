@@ -156,7 +156,8 @@ func _physics_process_body(delta: float) -> void:
 		combat_controller.reset_air_hover()
 
 	var movement_allowed := combat_controller == null or (combat_controller.input_sampling_enabled and combat_controller.state not in [CombatController.State.DEAD, CombatController.State.STAGGERED, CombatController.State.EXECUTING, CombatController.State.AERIAL_FOLLOW])
-	if movement_allowed and is_on_floor():
+	var attack_locked := combat_controller != null and combat_controller.combo.current_node != null
+	if movement_allowed and not attack_locked and is_on_floor():
 		var jump_pressed := false
 		if combat_controller != null:
 			if combat_controller.input_buffer.has_valid(&"jump", combat_controller.tick) and combat_controller.combo.can_cancel(&"jump"):
@@ -187,6 +188,8 @@ func _physics_process_body(delta: float) -> void:
 			combat_controller.input_direction = Vector3.ZERO
 
 	var is_dashing := combat_controller != null and combat_controller.state == CombatController.State.DASHING
+	if attack_locked:
+		direction = Vector3.ZERO
 	var signature_intent: Dictionary = {}
 	if is_dashing:
 		var dash_speed := combat_controller.tuning.dash_distance * float(combat_controller.tuning.tick_rate) / float(maxi(1, combat_controller.tuning.dash_iframe_ticks))
@@ -195,7 +198,7 @@ func _physics_process_body(delta: float) -> void:
 	else:
 		velocity.x = direction.x * SPEED if direction.length_squared() > 0.001 else move_toward(velocity.x, 0.0, SPEED * time_scale)
 		velocity.z = direction.z * SPEED if direction.length_squared() > 0.001 else move_toward(velocity.z, 0.0, SPEED * time_scale)
-	if combat_controller != null and combat_controller.state in [CombatController.State.DEAD, CombatController.State.STAGGERED]:
+	if attack_locked or (combat_controller != null and combat_controller.state in [CombatController.State.DEAD, CombatController.State.STAGGERED]):
 		velocity.x = 0.0
 		velocity.z = 0.0
 
@@ -205,6 +208,8 @@ func _physics_process_body(delta: float) -> void:
 		signature_lunge_active = bool(signature_intent.get("active", false))
 		if signature_lunge_active:
 			var signature_velocity: Vector3 = signature_intent.get("velocity", Vector3.ZERO)
+			if attack_locked:
+				signature_velocity = combat_controller.attack_direction * signature_velocity.length()
 			velocity.x = signature_velocity.x
 			velocity.z = signature_velocity.z
 	if not is_dashing and not signature_lunge_active and combat_controller != null and combat_controller.combo.current_node != null:
@@ -228,7 +233,7 @@ func _physics_process_body(delta: float) -> void:
 		if follow_target != null:
 			facing = follow_target.global_position - global_position
 			facing.y = 0.0
-	if not is_dashing and not signature_lunge_active and combat_controller != null and combat_controller.state == CombatController.State.ATTACKING:
+	if not is_dashing and attack_locked:
 		facing = combat_controller.attack_direction
 	if combat_controller != null and combat_controller.state == CombatController.State.EXECUTING:
 		facing = combat_controller.execution.facing_direction
@@ -275,7 +280,7 @@ func get_revolver_aim(origin: Vector3) -> Vector3:
 	var aim_point: Vector3 = target.get_combat_center() if target.has_method("get_combat_center") else target.global_position
 	var direction := (aim_point - origin).normalized()
 	var flat := Vector3(direction.x, 0.0, direction.z)
-	if flat.length_squared() > 0.001:
+	if flat.length_squared() > 0.001 and (combat_controller == null or combat_controller.combo.current_node == null):
 		combat_facing = flat.normalized()
 		if model_pivot != null:
 			model_pivot.global_basis = Basis.looking_at(-combat_facing, Vector3.UP).scaled(model_pivot.global_basis.get_scale())

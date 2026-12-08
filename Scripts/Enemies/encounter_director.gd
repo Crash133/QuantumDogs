@@ -92,7 +92,9 @@ func validate_encounter(encounter: Resource, anchors: Array[Node3D], _difficulty
 			errors.append_array(definition.validate())
 		var matching := false
 		for anchor in anchors:
-			if _anchor_matches(anchor, entry.spawn_tags): matching = true
+			if _anchor_matches(anchor, entry.spawn_tags):
+				matching = true
+				break
 		if not matching:
 			errors.append("No compatible spawn anchor for enemy '%s'" % entry.enemy_id)
 		total += entry.count

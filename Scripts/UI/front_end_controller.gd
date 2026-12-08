@@ -32,6 +32,7 @@ var _selected_mode: StringName = &"Normal"
 var quit_application: Callable = Callable()
 var _pause_opening := false
 var _reduce_motion := false
+var _loading_from_reward := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -58,6 +59,14 @@ func _ready() -> void:
 	_screen_nodes[&"difficulty"] = _ui_root.get_node("NewGamePanel") as Control
 	_screen_nodes[&"overwrite"] = _ui_root.get_node("ConfirmPanel") as Control
 	_screen_nodes[&"defeat"] = _ui_root.get_node("DefeatSummary") as Control
+	var loading_layer := CanvasLayer.new()
+	loading_layer.layer = 100
+	add_child(loading_layer)
+	var loading := preload("res://Scripts/UI/arena_loading_screen.gd").new()
+	loading.hide()
+	loading_layer.add_child(loading)
+	_screen_nodes[&"loading"] = loading
+	(_screen_nodes[&"reward"] as RewardScreen).waiting_for_arena.connect(_on_reward_waiting)
 	_build_main_menu_actions()
 	_wire_flow_screens()
 	_wire_pause_actions()
@@ -107,6 +116,9 @@ func close_pause() -> void:
 	go_back()
 
 func _input(event: InputEvent) -> void:
+	if current_screen == &"loading":
+		get_viewport().set_input_as_handled()
+		return
 	if current_screen == &"prompt" and _is_entry_press(event):
 		get_viewport().set_input_as_handled()
 		_open_menu_from_prompt()
@@ -182,7 +194,10 @@ func _open_menu_from_prompt() -> void:
 	_set_default_focus(_menu)
 
 func _set_screen(screen: StringName, focus: Control = null) -> void:
+	if current_screen == &"loading" and screen != &"loading":
+		(_screen_nodes[&"loading"] as ColorRect).dismiss(_reduce_motion)
 	for node in _screen_nodes.values():
+		if node == _screen_nodes.get(&"loading"): continue # dismiss() hides it after the fade.
 		if node is CanvasItem and is_instance_valid(node): node.hide()
 	var target: Control = _screen_nodes.get(screen) as Control
 	if target == null:
@@ -268,29 +283,42 @@ func _confirm_new_game() -> void:
 	_start_selected_run()
 
 func _start_selected_run() -> void:
-	_last_requested_action = &"new_game"
-	if _run_bridge == null or not _run_bridge.has_method("start_new_run"):
-		_set_status("Run services are unavailable.")
-		return
-	var started: bool = _run_bridge.start_new_run(_selected_mode)
-	if not started:
-		_set_status(_bridge_error("Could not start this run."))
-		show_screen(&"menu")
-		return
-	_history.clear()
-	_set_title_visible(false)
-	show_screen(&"combat_hud")
+	_begin_run(&"new_game")
 
 func _request_continue() -> void:
-	_last_requested_action = &"continue"
-	if _run_bridge == null or not _run_bridge.has_method("continue_run"): return
-	if not _run_bridge.continue_run():
-		_set_status(_bridge_error("Continue is unavailable."))
-		_refresh_continue()
+	_begin_run(&"continue")
+
+func _show_loading(from_reward: bool) -> void:
+	_loading_from_reward = from_reward
+	(_screen_nodes[&"loading"] as ColorRect).reveal(_reduce_motion)
+	_set_screen(&"loading")
+
+func _on_reward_waiting() -> void:
+	if current_screen == &"reward":
+		_show_loading(true)
+
+func _begin_run(action: StringName) -> void:
+	if current_screen == &"loading": return
+	_last_requested_action = action
+	if _run_bridge == null:
+		_set_status("Run services are unavailable.")
 		return
 	_history.clear()
-	_set_title_visible(false)
-	show_screen(&"combat_hud")
+	_show_loading(false)
+	# Let the viewport present the overlay before synchronous bootstrap work.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if _run_bridge.has_method("prepare_run_resources"):
+		if not await _run_bridge.prepare_run_resources():
+			_on_bridge_transition_failed(_bridge_error("Could not load the arena."))
+			return
+	var started: bool
+	if action == &"new_game":
+		started = _run_bridge.start_new_run(_selected_mode)
+	else:
+		started = _run_bridge.continue_run()
+	if not started and current_screen == &"loading":
+		_on_bridge_transition_failed(_bridge_error("Could not load the arena."))
 
 func handle_run_ended(summary: Dictionary) -> void:
 	var depth := find_child("DepthLabel", true, false) as Label
@@ -366,7 +394,7 @@ func _on_bridge_level_started(_depth: int, _context: StageContext) -> void:
 				var run: RunController = _run_bridge.get("controller")
 				if run != null: _combat_hud_presenter.bind(run.player, run.style_system, run, _device_tracker)
 				break
-	if current_screen in [&"menu", &"difficulty", &"overwrite"]: show_screen(&"combat_hud")
+	if current_screen in [&"menu", &"difficulty", &"overwrite", &"loading"]: _set_screen(&"combat_hud")
 
 func _on_bridge_reward_offered(_offer: Dictionary) -> void:
 	if _run_bridge != null:
@@ -382,8 +410,16 @@ func _on_bridge_reward_offered(_offer: Dictionary) -> void:
 			if not reward_screen.is_connected("pause_requested", open_pause): reward_screen.connect("pause_requested", open_pause)
 			if not reward_screen.is_connected("closed", _on_reward_closed): reward_screen.connect("closed", _on_reward_closed)
 	show_screen(&"reward")
+	if _offer.get("selection_complete", false): _on_reward_waiting()
 
 func _on_bridge_transition_failed(error: String) -> void:
+	if current_screen == &"loading":
+		if _loading_from_reward:
+			_set_screen(&"reward")
+		else:
+			_set_title_visible(true)
+			_set_screen(&"menu")
+			_refresh_continue()
 	_set_status(error)
 	if current_screen == &"reward":
 		var reward_screen: Control = _screen_nodes[&"reward"] as Control
@@ -398,9 +434,10 @@ func _on_bridge_level_transition_committed(_result: Resource, _context: StageCon
 
 func _on_reward_closed() -> void:
 	get_tree().paused = false
-	show_screen(&"combat_hud")
+	_set_screen(&"combat_hud")
 
 func _on_gamepad_disconnected(_device_id: int) -> void:
+	if current_screen == &"loading": return
 	get_tree().paused = true
 	if current_screen != &"pause": open_pause()
 	_set_default_focus(_pause)

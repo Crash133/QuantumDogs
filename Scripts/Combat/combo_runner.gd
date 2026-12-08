@@ -115,6 +115,9 @@ func can_cancel(action: StringName) -> bool:
 	var action_id := _cancel_action_id(action)
 	if action_id < 0:
 		return false
+	# Dash can interrupt any attack frame, including an accepted buffered link.
+	if action_id == ComboCancelWindow.Action.DODGE:
+		return true
 	var legacy_graph := weapon != null and weapon.graph != null and weapon.graph.schema_version == 0
 	var has_explicit_action_window := false
 	for window in current_node.cancel_windows:

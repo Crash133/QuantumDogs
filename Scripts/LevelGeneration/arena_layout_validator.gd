@@ -57,16 +57,20 @@ func _validate_footprint(placements: Array, footprint: PackedVector2Array, unit_
 				break
 
 func _validate_overlaps(placements: Array, errors: Array[String]) -> void:
+	var bounds: Dictionary = {}
+	for placement in placements:
+		if placement is PlacementType and placement.definition != null:
+			bounds[placement] = _world_bounds(placement.definition.local_bounds, placement.transform)
 	for i in range(placements.size()):
 		var first = placements[i]
 		if not first is PlacementType or first.definition == null:
 			continue
-		var first_bounds := _world_bounds(first.definition.local_bounds, first.transform)
+		var first_bounds: Rect2 = bounds[first]
 		for j in range(i + 1, placements.size()):
 			var second = placements[j]
 			if not second is PlacementType or second.definition == null:
 				continue
-			var second_bounds := _world_bounds(second.definition.local_bounds, second.transform)
+			var second_bounds: Rect2 = bounds[second]
 			if first_bounds.position.x < second_bounds.end.x - 0.001 and first_bounds.end.x > second_bounds.position.x + 0.001 and first_bounds.position.y < second_bounds.end.y - 0.001 and first_bounds.end.y > second_bounds.position.y + 0.001:
 				errors.append("Module overlap between '%s' and '%s'." % [first.definition.module_id, second.definition.module_id])
 				return
@@ -74,6 +78,9 @@ func _validate_overlaps(placements: Array, errors: Array[String]) -> void:
 func _validate_connectivity(placements: Array, errors: Array[String]) -> void:
 	if placements.size() <= 1:
 		return
+	var sockets: Array[Array] = []
+	for placement in placements:
+		sockets.append(_socket_transforms(placement) if placement is PlacementType and placement.instance != null else [])
 	var reached := {0: true}
 	var pending: Array[int] = [0]
 	while not pending.is_empty():
@@ -81,17 +88,13 @@ func _validate_connectivity(placements: Array, errors: Array[String]) -> void:
 		for other_index in range(placements.size()):
 			if reached.has(other_index) or other_index == current_index:
 				continue
-			if _placements_have_matching_socket(placements[current_index], placements[other_index]):
+			if _sockets_match(sockets[current_index], sockets[other_index]):
 				reached[other_index] = true
 				pending.append(other_index)
 	if reached.size() != placements.size():
 		errors.append("Walkable module graph is not connected through compatible sockets.")
 
-func _placements_have_matching_socket(first, second) -> bool:
-	if not first is PlacementType or not second is PlacementType or first.instance == null or second.instance == null:
-		return false
-	var first_sockets := _socket_transforms(first)
-	var second_sockets := _socket_transforms(second)
+func _sockets_match(first_sockets: Array, second_sockets: Array) -> bool:
 	for first_socket in first_sockets:
 		for second_socket in second_sockets:
 			if first_socket.tag == second_socket.tag and first_socket.transform.origin.distance_to(second_socket.transform.origin) <= 0.05 and first_socket.transform.basis.z.dot(second_socket.transform.basis.z) < -0.9:

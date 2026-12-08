@@ -1,15 +1,21 @@
 class_name EnemyCatalog
 extends Resource
 
+const SCENE_PATHS: Dictionary[StringName, String] = {
+	&"common": "res://Scenes/Enemies/CommonEnemy.tscn",
+	&"drone": "res://Scenes/Enemies/FlyingEnemy.tscn",
+	&"elite": "res://Scenes/Enemies/EliteEnemy.tscn",
+}
+
 @export var definitions: Array[EnemyDefinition] = []
 
 func _init() -> void:
 	if definitions.is_empty():
-		for role in [&"common", &"drone", &"elite"]:
+		for role in SCENE_PATHS:
 			var definition := EnemyDefinition.new()
 			definition.enemy_id = role
 			definition.role = role
-			definition.scene = load("res://Scenes/Enemies/%sEnemy.tscn" % ("Flying" if role == &"drone" else "Elite" if role == &"elite" else "Common"))
+			definition.scene = load(SCENE_PATHS[role])
 			definition.max_health = 56.0 if role == &"drone" else 288.0 if role == &"elite" else 80.0
 			definition.move_speed = 4.0 if role == &"drone" else 2.5
 			var attack := EnemyAttackDefinition.new()

@@ -37,15 +37,17 @@ var _configured: bool = false
 var _tile_size: float = 4.0
 var _seed: int = 0
 var _cell: Vector2i = Vector2i.ZERO
+var _lattice_heights: Dictionary[Vector2i, float] = {}
 
 func _ready() -> void:
 	if not _configured:
 		configure(0, Vector2i.ZERO, _tile_size, &"fallback")
 
-func configure(seed_value: int, grid_cell: Vector2i, tile_size: float, module_id: StringName) -> void:
+func configure(seed_value: int, grid_cell: Vector2i, tile_size: float, _module_id: StringName, slicer: Callable = Callable()) -> void:
 	_tile_size = maxf(tile_size, 0.1)
 	_seed = seed_value
 	_cell = grid_cell
+	_lattice_heights.clear()
 	_configured = true
 	for node_name in ["GroundBlocks", "GroundBody", "SpawnAnchors"]:
 		var old_node := get_node_or_null(node_name)
@@ -53,17 +55,22 @@ func configure(seed_value: int, grid_cell: Vector2i, tile_size: float, module_id
 			remove_child(old_node)
 			old_node.free()
 	var slabs := _make_slabs()
-	_build_blocks(slabs)
-	_build_collision()
+	await _build_blocks(slabs, slicer)
+	await _build_collision(slicer)
 	_build_spawn_anchors()
 
 # --- Height field ------------------------------------------------------------
 
 func _lattice_height(index_x: int, index_z: int) -> float:
+	var index := Vector2i(index_x, index_z)
+	if _lattice_heights.has(index):
+		return _lattice_heights[index]
 	var lattice_rng := RandomNumberGenerator.new()
 	lattice_rng.seed = hash("%d:%d:%d" % [_seed, index_x, index_z])
 	var amplitude := _tile_size * RELIEF_RATIO
-	return lattice_rng.randf_range(-amplitude, amplitude)
+	var height := lattice_rng.randf_range(-amplitude, amplitude)
+	_lattice_heights[index] = height
+	return height
 
 ## Continuous field in tile-local metres; shared by neighbouring tiles.
 func _field(local_x: float, local_z: float) -> float:
@@ -138,7 +145,7 @@ func _slab_top(rect: Rect2) -> float:
 	var step := _tile_size * HEIGHT_STEP_RATIO
 	return floorf(lowest / step) * step
 
-func _build_blocks(slabs: Array[Rect2]) -> void:
+func _build_blocks(slabs: Array[Rect2], slicer: Callable) -> void:
 	var look_rng := RandomNumberGenerator.new()
 	look_rng.seed = hash("look:%d:%d:%d" % [_seed, _cell.x, _cell.y])
 	var builder := SurfaceTool.new()
@@ -164,6 +171,8 @@ func _build_blocks(slabs: Array[Rect2]) -> void:
 				mask.r = 1.0
 		var light_data := Color(light.r, light.g, light.b, 0.55 + look_rng.randf() * 0.7 if lit else 0.0)
 		_add_slab(builder, rect, top, depth, tint, mask, light_data)
+		if slicer.is_valid():
+			await slicer.call()
 	builder.generate_normals()
 	var material := ShaderMaterial.new()
 	material.shader = SLAB_SHADER
@@ -206,7 +215,7 @@ func _add_quad(builder: SurfaceTool, corners: Array, uvs: Array, tint: Color, ma
 
 # --- Walking surface -----------------------------------------------------------
 
-func _build_collision() -> void:
+func _build_collision(slicer: Callable) -> void:
 	var faces := PackedVector3Array()
 	var cell_size := _tile_size / float(COLLISION_CELLS)
 	var heights: Array = []
@@ -215,6 +224,8 @@ func _build_collision() -> void:
 		for x in range(COLLISION_CELLS + 1):
 			row.append(_field(-_tile_size * 0.5 + float(x) * cell_size, -_tile_size * 0.5 + float(z) * cell_size))
 		heights.append(row)
+		if slicer.is_valid():
+			await slicer.call()
 	for z in range(COLLISION_CELLS):
 		for x in range(COLLISION_CELLS):
 			var x0 := -_tile_size * 0.5 + float(x) * cell_size
@@ -227,6 +238,8 @@ func _build_collision() -> void:
 			var p10 := Vector3(x1, heights[z][x + 1], z0)
 			# Godot concave collision fronts use clockwise winding viewed from above.
 			faces.append_array(PackedVector3Array([p00, p11, p01, p00, p10, p11]))
+		if slicer.is_valid():
+			await slicer.call()
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(faces)
 	var body := StaticBody3D.new()

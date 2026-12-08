@@ -71,6 +71,9 @@ func _ready() -> void:
 		tuning = CombatTuning.new()
 	add_to_group("combatants")
 	add_to_group("enemy_combatants")
+	var hurtbox_preview := get_node_or_null("Hurtbox/CollisionShape3D2/MeshInstance3D") as MeshInstance3D
+	if hurtbox_preview != null:
+		hurtbox_preview.hide()
 	_retire_hidden_legacy_rigs()
 	_time_domains = get_tree().get_first_node_in_group("combat_time_domains") as Node
 	_action_leases = get_tree().get_first_node_in_group("combat_action_leases") as Node
@@ -94,6 +97,10 @@ func setup(new_definition: EnemyDefinition, player_node: Node3D, difficulty: Dic
 	player = player_node as Player
 	if is_inside_tree():
 		_apply_definition()
+
+## HitResolver reads this on the attacker: x scales damage by level depth, y leaves Heat unchanged.
+func get_outgoing_hit_multipliers(_weapon_id: StringName) -> Vector2:
+	return Vector2(float(difficulty_snapshot.get("damage_multiplier", 1.0)), 1.0)
 
 func _apply_definition() -> void:
 	if definition == null:
