@@ -98,6 +98,7 @@ func _merge_screen_overlaps() -> void:
 	if camera == null:
 		return
 	_numbers = effect_nodes()
+	var screen_rects: Dictionary = {}
 	# Oldest label keeps its world anchor; consumed labels never reappear.
 	# Restart after every merge because a larger total can overlap another label.
 	var changed := true
@@ -105,12 +106,18 @@ func _merge_screen_overlaps() -> void:
 		changed = false
 		for i in _numbers.size():
 			var first: Label3D = _numbers[i]
-			var first_rect := _screen_rect(first, camera)
+			var first_id: int = first.get_instance_id()
+			if not screen_rects.has(first_id):
+				screen_rects[first_id] = _screen_rect(first, camera)
+			var first_rect: Rect2 = screen_rects[first_id]
 			if not first_rect.has_area():
 				continue
 			for j in range(i + 1, _numbers.size()):
 				var other: Label3D = _numbers[j]
-				var other_rect := _screen_rect(other, camera)
+				var other_id: int = other.get_instance_id()
+				if not screen_rects.has(other_id):
+					screen_rects[other_id] = _screen_rect(other, camera)
+				var other_rect: Rect2 = screen_rects[other_id]
 				if not other_rect.has_area() or not first_rect.intersects(other_rect):
 					continue
 				if not first.merge_number(other):
@@ -118,6 +125,8 @@ func _merge_screen_overlaps() -> void:
 				other.hide()
 				other.queue_free()
 				_numbers.remove_at(j)
+				screen_rects.erase(other_id)
+				screen_rects.erase(first_id)
 				changed = true
 				break
 			if changed:

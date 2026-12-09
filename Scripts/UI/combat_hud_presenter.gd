@@ -16,6 +16,9 @@ var reduce_motion: bool = false
 var hits: int = 0
 var kills: int = 0
 var _dash_icon_count: int = -1
+var _dash_current: int = -1
+var _dash_filled_style: StyleBoxFlat
+var _dash_empty_style: StyleBoxFlat
 ## Weapon id -> icon node on the bottom-left d-pad. The equipped weapon is lit.
 const WEAPON_ICONS := {&"mantis_blades": "Mantis", &"rocket_lance": "Lance", &"saber": "Saber", &"greatsword": "Sword"}
 const WEAPON_SWITCH_HINTS := {"Mantis": &"switch_1", "Saber": &"switch_2", "Lance": &"switch_3", "Sword": &"switch_4"}
@@ -29,6 +32,8 @@ const OUTLINE_LOCKED := Color(0.4, 0.5, 0.65, 0.9)
 
 func attach_hud(root: Control) -> void:
 	hud = root
+	_dash_icon_count = -1
+	_dash_current = -1
 	# The HUD scene already holds the Style feedback; never stack a second copy.
 	_style_hud = hud.find_child("StyleRank", true, false) as StyleHud
 	_ensure_tutorial_rows()
@@ -177,8 +182,17 @@ func _refresh_combat_log() -> void:
 
 ## One small icon per dash charge: filled when available, dim when recharging.
 func _update_dash_icons(current: int, capacity: int) -> void:
+	if _dash_icon_count == capacity and _dash_current == current:
+		return
 	var row := hud.find_child("DashIcons", true, false) as HBoxContainer
 	if row == null: return
+	if _dash_filled_style == null:
+		_dash_filled_style = StyleBoxFlat.new()
+		_dash_filled_style.set_corner_radius_all(3)
+		_dash_filled_style.bg_color = Color(0.25, 0.9, 1.0)
+		_dash_empty_style = StyleBoxFlat.new()
+		_dash_empty_style.set_corner_radius_all(3)
+		_dash_empty_style.bg_color = Color(0.12, 0.14, 0.2, 0.7)
 	if _dash_icon_count != capacity:
 		for child in row.get_children():
 			row.remove_child(child)
@@ -188,10 +202,9 @@ func _update_dash_icons(current: int, capacity: int) -> void:
 			icon.custom_minimum_size = Vector2(14, 24)
 			row.add_child(icon)
 		_dash_icon_count = capacity
+	_dash_current = current
 	for index in range(row.get_child_count()):
-		var style := StyleBoxFlat.new()
-		style.set_corner_radius_all(3)
-		style.bg_color = Color(0.25, 0.9, 1.0) if index < current else Color(0.12, 0.14, 0.2, 0.7)
+		var style := _dash_filled_style if index < current else _dash_empty_style
 		(row.get_child(index) as Panel).add_theme_stylebox_override(&"panel", style)
 
 func _update_low_battery(value: float, maximum: float, dead: bool) -> void:

@@ -72,15 +72,16 @@ func _process_body(delta: float) -> void:
 	if not is_finite(delta) or delta < 0.0:
 		return
 	idle_time += delta
-	_fill_elapsed = minf(_fill_elapsed + delta, FILL_DURATION)
-	_fill = lerpf(_fill_from, _target_fill, _fill_elapsed / FILL_DURATION)
-	if _healing:
-		_damage_fill = _fill
-	else:
-		_damage_elapsed = minf(_damage_elapsed + delta, DAMAGE_HOLD + DAMAGE_DRAIN)
-		var drain := clampf((_damage_elapsed - DAMAGE_HOLD) / DAMAGE_DRAIN, 0.0, 1.0)
-		_damage_fill = maxf(_fill, lerpf(_damage_from, _target_fill, drain))
-	_write_fill()
+	if _fill_elapsed < FILL_DURATION or (not _healing and _damage_elapsed < DAMAGE_HOLD + DAMAGE_DRAIN):
+		_fill_elapsed = minf(_fill_elapsed + delta, FILL_DURATION)
+		_fill = lerpf(_fill_from, _target_fill, _fill_elapsed / FILL_DURATION)
+		if _healing:
+			_damage_fill = _fill
+		else:
+			_damage_elapsed = minf(_damage_elapsed + delta, DAMAGE_HOLD + DAMAGE_DRAIN)
+			var drain := clampf((_damage_elapsed - DAMAGE_HOLD) / DAMAGE_DRAIN, 0.0, 1.0)
+			_damage_fill = maxf(_fill, lerpf(_damage_from, _target_fill, drain))
+		_write_fill()
 	_update_visibility()
 
 func _write_fill() -> void:
@@ -91,6 +92,10 @@ func _write_fill() -> void:
 
 func _update_visibility() -> void:
 	var target := 0.0 if idle_time > IDLE_HIDE else 1.0
+	# Hide only the mesh: the sibling weakening indicator remains independent.
+	if is_instance_valid(gauge):
+		gauge.visible = target > 0.0
+	set_process(target > 0.0 or _fill_elapsed < FILL_DURATION or (not _healing and _damage_elapsed < DAMAGE_HOLD + DAMAGE_DRAIN))
 	if material != null and target != _alpha:
 		_alpha = target
 		material.set_shader_parameter("alp", target)

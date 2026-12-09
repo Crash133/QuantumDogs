@@ -131,8 +131,6 @@ func continue_run() -> bool:
 	return ok
 
 func leave_run() -> Error:
-	if is_instance_valid(controller):
-		controller.stop_attempt()
 	var error := prepare_menu()
 	if error != OK: return error
 	_discard_run()

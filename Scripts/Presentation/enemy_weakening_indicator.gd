@@ -33,6 +33,7 @@ func _ready() -> void:
 	add_to_group("enemy_weakening_indicators")
 	_build_visual()
 	visible = false
+	set_process(false)
 
 func _build_visual() -> void:
 	_billboard = Sprite3D.new()
@@ -87,6 +88,7 @@ func clear() -> void:
 	flicker_remaining = 0.0
 	stack_count = 0
 	visible = false
+	set_process(false)
 	if is_instance_valid(_count_label):
 		_count_label.text = ""
 	_set_flicker_alpha(1.0)
@@ -114,8 +116,11 @@ func _sync_state(next_count: int) -> void:
 	if stack_count > 0 and is_inside_tree():
 		_update_label_offset()
 	visible = stack_count > 0
+	set_process(visible)
 
 func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
 	_update_label_offset()
 	if flicker_remaining <= 0.0 or not is_finite(delta) or delta <= 0.0:
 		return

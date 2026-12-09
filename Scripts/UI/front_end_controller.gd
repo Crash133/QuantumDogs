@@ -122,7 +122,7 @@ func open_pause() -> void:
 	_pause_opening = false
 
 func close_pause() -> void:
-	if current_screen != &"pause" or _tutorial_loading: return
+	if current_screen != &"pause" or _tutorial_loading or _has_no_active_run(): return
 	if _pause_retry_action == _skip_active_tutorial:
 		_clear_pause_error()
 	get_tree().paused = false
@@ -222,8 +222,10 @@ func _set_screen(screen: StringName, focus: Control = null) -> void:
 		return
 	if screen == &"starter":
 		_choice_view.show_starter()
-	elif screen == &"pause" and _pause_skip != null:
-		_pause_skip.visible = not _tutorial_loading and _run_bridge != null and _run_bridge.has_method("can_skip_active_tutorial") and _run_bridge.can_skip_active_tutorial()
+	elif screen == &"pause":
+		_update_pause_resume()
+		if _pause_skip != null:
+			_pause_skip.visible = not _tutorial_loading and _run_bridge != null and _run_bridge.has_method("can_skip_active_tutorial") and _run_bridge.can_skip_active_tutorial()
 	target.show()
 	current_screen = screen
 	if screen == &"combat_hud" and is_instance_valid(_combat_hud_presenter):
@@ -396,12 +398,13 @@ func handle_run_ended(summary: Dictionary) -> void:
 	_set_status(reset_error if not reset_error.is_empty() else "RUN ENDED · DEPTH %s" % str(summary.get("depth", 0)))
 
 func _return_to_menu() -> void:
-	_unbind_run_hud()
 	if _run_bridge != null and _run_bridge.has_method("leave_run"):
 		var error: Error = _run_bridge.leave_run()
 		if error != OK:
+			_unbind_discarded_run_hud()
 			_set_pause_error(_bridge_error("Could not leave the run."), _return_to_menu)
 			return
+	_unbind_run_hud()
 	_clear_pause_error()
 	_set_tutorial_loading(false)
 	_submission_token += 1
@@ -413,13 +416,14 @@ func _return_to_menu() -> void:
 	show_screen(&"menu")
 
 func _quit_game() -> void:
-	_unbind_run_hud()
 	if _run_bridge != null and _run_bridge.has_method("leave_run"):
 		var error: Error = _run_bridge.leave_run()
 		if error != OK:
+			_unbind_discarded_run_hud()
 			if current_screen == &"pause": _set_pause_error(_bridge_error("Could not save the current run state."), _quit_game)
 			else: _set_status(_bridge_error("Could not save the current run state."))
 			return
+	_unbind_run_hud()
 	_clear_pause_error()
 	get_tree().paused = false
 	quit_game_requested.emit()
@@ -512,10 +516,13 @@ func _on_bridge_tutorial_generation_started() -> void:
 
 func _set_tutorial_loading(active: bool) -> void:
 	_tutorial_loading = active
+	_update_pause_resume()
+
+func _update_pause_resume() -> void:
 	if is_instance_valid(_pause):
 		var resume := _pause.find_child("ResumeButton", true, false) as Button
 		if resume != null:
-			resume.disabled = active
+			resume.disabled = _tutorial_loading or _has_no_active_run()
 
 func _retry_tutorial_generation() -> void:
 	_clear_pause_error()
@@ -631,12 +638,13 @@ func _skip_active_tutorial() -> void:
 func _give_up() -> void:
 	if current_screen != &"pause" or _submission_locked or _run_bridge == null or not _run_bridge.has_method("give_up"): return
 	_submission_locked = true
-	_unbind_run_hud()
 	var error: Error = _run_bridge.call("give_up")
 	if error != OK:
 		_submission_locked = false
+		_unbind_discarded_run_hud()
 		_set_pause_error(_bridge_error("Could not give up this run."), _give_up)
 		return
+	_unbind_run_hud()
 	_clear_pause_error()
 	_set_tutorial_loading(false)
 	_submission_token += 1
@@ -647,6 +655,15 @@ func _give_up() -> void:
 	_history.clear()
 	_refresh_continue()
 	show_screen(&"menu")
+
+func _has_no_active_run() -> bool:
+	return _run_bridge is RunUiBridge and not is_instance_valid((_run_bridge as RunUiBridge).controller)
+
+func _unbind_discarded_run_hud() -> void:
+	# A failed privacy reset deliberately discards gameplay before doing I/O.
+	# Its queued nodes must be detached even though the reset still needs Retry.
+	if _has_no_active_run():
+		_unbind_run_hud()
 
 func _unbind_run_hud() -> void:
 	if is_instance_valid(_combat_hud_presenter):

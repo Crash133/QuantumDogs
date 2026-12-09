@@ -49,7 +49,11 @@ func set_combat_controller(combat: CombatController) -> void:
 func apply(new_settings: Dictionary, combat: CombatController = null) -> Error:
 	settings = store._validated(new_settings)
 	_apply(settings, combat if combat != null else active_combat)
-	var error: Error = store.save_settings(settings)
+	var persisted := settings.duplicate(true)
+	if preview_active:
+		for key in [&"display_mode", &"resolution", &"vsync"]:
+			persisted[key] = original_display[key]
+	var error: Error = store.save_settings(persisted)
 	if error == OK: settings_changed.emit(settings.duplicate(true))
 	return error
 
@@ -183,7 +187,10 @@ static func crowd_testing_forced(user_args: PackedStringArray) -> bool:
 
 func _current_display_settings() -> Dictionary:
 	var mode := DisplayServer.window_get_mode()
-	return {"display_mode": &"fullscreen" if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else (&"borderless" if mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN else &"windowed"), "resolution": DisplayServer.window_get_size(), "vsync": DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED}
+	return {"display_mode": _display_mode_name(mode), "resolution": DisplayServer.window_get_size(), "vsync": DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED}
+
+func _display_mode_name(mode: int) -> StringName:
+	return &"fullscreen" if mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN else (&"borderless" if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else &"windowed")
 
 func _apply(settings_to_apply: Dictionary, combat: CombatController = null) -> void:
 	_apply_display(settings_to_apply)
