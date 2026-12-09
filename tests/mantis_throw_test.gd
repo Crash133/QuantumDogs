@@ -43,7 +43,7 @@ func _run() -> void:
 			break
 	check(peak > 1.65, "throw arcs high enough to pass over the player")
 	check(landed and target.global_position.z > player.global_position.z + 0.8, "thrown target lands behind the player and is knocked down")
-	check(is_equal_approx(target.get_node("HealthComponent").get_health(), 4980.0), "only the two confirmed hits deal damage; landing adds none")
+	check(is_equal_approx(target.get_node("HealthComponent").get_health(), 4979.5), "only the two confirmed hits deal damage with the second hit using one weakening stack; landing adds none")
 	check(player.global_position.is_equal_approx(Vector3(0, 0.15, 0)), "throw never teleports or carries the player")
 	# A prior launch must not retain a stronger sideways impulse over the throw.
 	arena.reset_scenario(&"common_chain")

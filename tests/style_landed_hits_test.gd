@@ -47,6 +47,13 @@ func _run() -> void:
 	_check(awards.size() == 1 and is_equal_approx(awards[0].amount, 1.0), "Only the landed hit may contribute payout points")
 	events.damage_taken.emit(1.0, enemy)
 	_check(is_equal_approx(style.get_normalized_rating(), 0.025), "Damage must still reduce style")
+	var authored := load("res://Resources/Style/style_tuning.tres") as StyleTuning
+	var decay_state := StyleState.new()
+	decay_state.rating = 50.0
+	for tick in 60:
+		decay_state.advance_tick(authored)
+	_check(is_equal_approx(decay_state.rating, 41.0), "One second of authored style decay loses nine rating, three times the previous three")
+	_check(decay_state.idle_ticks == 60, "Faster rating decay preserves the independent idle payout clock")
 	style.free()
 	events.free()
 	player.free()

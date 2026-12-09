@@ -1,5 +1,7 @@
 extends Node
 
+const WEAKENING_INDICATOR_SCENE := preload("res://Scenes/Presentation/EnemyWeakeningIndicator.tscn")
+
 @onready var gauge := $MeshInstance3D
 var material: ShaderMaterial
 
@@ -19,6 +21,7 @@ var _damage_from := 1.0
 var _damage_elapsed := DAMAGE_HOLD + DAMAGE_DRAIN
 var _has_damage := false
 var _healing := false
+var weakening_indicator: Node3D
 
 func _ready() -> void:
 	var base_mat = gauge.get_active_material(0)
@@ -28,8 +31,35 @@ func _ready() -> void:
 	var health := get_parent().get_node_or_null("HealthComponent") as HealthComponent
 	if health != null and not health.died.is_connected(_on_health_component_died):
 		health.died.connect(_on_health_component_died)
+	var owner := get_parent()
+	if owner != null and owner.has_method("get_weakening_state"):
+		weakening_indicator = WEAKENING_INDICATOR_SCENE.instantiate() as Node3D
+		weakening_indicator.name = "EnemyWeakeningIndicator"
+		add_child(weakening_indicator)
+		weakening_indicator.call("bind", owner.call("get_weakening_state"), gauge)
+		call_deferred("_apply_status_accessibility")
 	_write_fill()
 	_update_visibility()
+
+func _exit_tree() -> void:
+	if is_instance_valid(weakening_indicator):
+		weakening_indicator.call("clear")
+	weakening_indicator = null
+
+func set_weakening_accessibility(reduced_motion: bool, flash_strength: float) -> void:
+	if is_instance_valid(weakening_indicator):
+		weakening_indicator.call("set_accessibility", reduced_motion, flash_strength)
+
+func _apply_status_accessibility() -> void:
+	if not is_inside_tree():
+		return
+	var tree := get_tree()
+	if tree == null:
+		return
+	for director in tree.get_nodes_in_group("feedback_directors"):
+		if is_instance_valid(director) and director.has_method("apply_status_accessibility"):
+			director.call("apply_status_accessibility", get_parent())
+			return
 
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.

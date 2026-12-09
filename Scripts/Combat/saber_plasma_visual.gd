@@ -1,25 +1,22 @@
 class_name SaberPlasmaVisual
 extends RefCounted
 
-## Presentation-only plasma blast: a layered, tapered crescent (soft glow body
-## under a hot rim) in the Saber's colours, a counter-rotating outer ghost and a
-## trailing spark wake. No collision or gameplay ownership.
+## Broad, shallow energy blade continuing the sword slash. A pale cutting
+## edge sits over a narrow magenta body; no round ghost shell or spark cloud.
 
 const SLASH := preload("res://Shaders/Presentation/slash_trace.gdshader")
 const CORE := Color(0.969, 0.78, 1.0)
 const EDGE := Color(0.874, 0.1, 1.0)
 
-static func attach(flight: CombatProjectile, radius: float) -> void:
+static func attach(flight: CombatProjectile, radius: float, width: float = 3.0) -> void:
 	var root := flight.get_node_or_null("PlasmaSlash") as Node3D
 	if root == null:
 		root = Node3D.new()
 		root.name = "PlasmaSlash"
-		root.add_child(_layer(1.0, 1.0, 0.55, 2.0, 1.0))
-		root.add_child(_layer(1.0, 1.0, 1.0, 1.6, 1.0))
-		root.add_child(_layer(1.45, 1.0, 0.3, 1.0, 1.4)) # Wider, fainter ghost shell.
-		root.add_child(_wake())
+		root.add_child(_layer(1.0, 1.0, 0.7, 1.5, 1.0))
+		root.add_child(_layer(1.0, 0.25, 1.0, 2.0, 0.4))
 		flight.add_child(root)
-	root.scale = Vector3.ONE * radius
+	root.scale = Vector3(width * 0.5, radius / 0.6, 1.0)
 
 static func _layer(scale: float, thickness: float, opacity: float, brightness: float, streaks: float) -> MeshInstance3D:
 	var visual := MeshInstance3D.new()
@@ -45,8 +42,8 @@ static func _crescent(scale: float, thickness: float) -> ArrayMesh:
 	for i in segments + 1:
 		var f := float(i) / float(segments)
 		var a := PI * f
-		var outer := Vector3(cos(a), sin(a) - 0.4, 0.0) * scale
-		var inner := outer - Vector3(0.0, 0.55 * sin(a) * thickness * scale, 0.0)
+		var outer := Vector3(cos(a), sin(a) * 0.28 - 0.14, 0.0) * scale
+		var inner := outer - Vector3(0.0, 0.12 * sin(a) * thickness * scale, 0.0)
 		verts.append(inner)
 		verts.append(outer)
 		uvs.append(Vector2(f, 0.0))

@@ -127,11 +127,19 @@ func _decide(hit: HitData, airborne: bool) -> StringName:
 			return &"resisted"
 		_opening_left = profile.heavy_opening
 		_cooldown_left = profile.heavy_opening_cooldown
-	# Down, slamming and get-up targets still take damage/heat but no new reaction.
-	if _down != Down.NONE or _slamming:
+	var already_downed := _down != Down.NONE
+	# The new exception applies to down/get-up ownership only. Preserve active
+	# slams and the existing protection when a downed body is also gathered.
+	if _slamming:
+		return &"none"
+	if already_downed and (not hit.allows_downed_displacement or kind not in [&"knockdown", &"launch"] or gather.active()):
 		return &"none"
 	if gather.active():
 		_add_stun(stun) # Gather owns movement: only the lesser flinch is accepted.
+		# A proximity field can catch a target before the owning Lance's
+		# launcher connects. Keep its vertical launch; the lease owns planar pull.
+		if kind == &"launch" and gather.provider.has_method("gather_allows_launch") and gather.provider.gather_allows_launch(hit):
+			return _launch_vertical(hit, airborne)
 		return &"flinch"
 	if kind == &"overhead_throw" and (not profile.can_be_thrown or hit.throw_seconds <= 0.0 or hit.throw_gravity <= 0.0 or not is_finite(hit.throw_seconds) or not is_finite(hit.throw_gravity) or not hit.knockback.is_finite()):
 		kind = &"flinch"
@@ -141,6 +149,23 @@ func _decide(hit: HitData, airborne: bool) -> StringName:
 			_add_stun(stun)
 			return &"flinch" # No repeated launch or air hold inside an owned throw arc.
 		_throwing = false # A stronger slam/knockdown takes over cleanly.
+	if already_downed:
+		if kind == &"knockdown":
+			_replace_downed_displacement(planar, hit.reaction_speed_cap)
+			return &"knockdown" # Preserve the existing down/get-up timer.
+		# Fissure transfers ownership out of down/slam without carrying stale
+		# velocity or starting a second knockdown when the launch lands.
+		_down = Down.NONE
+		_down_left = 0.0
+		_slamming = false
+		_slam_speed = 0.0
+		_down_on_landing = false
+		_dropping = false
+		_drop_hold_seconds = 0.0
+		air.land()
+		_last_actual_vertical_velocity = 0.0
+		planar_velocity = Vector3.ZERO
+		_priority = PRIORITY_NONE
 	match kind:
 		&"overhead_throw":
 			# This accepted procedure replaces prior flight momentum, rather than
@@ -156,25 +181,17 @@ func _decide(hit: HitData, airborne: bool) -> StringName:
 			return &"overhead_throw"
 		&"flinch", &"pushback":
 			_add_stun(stun)
-			_push(planar, PRIORITY_FLINCH if kind == &"flinch" else PRIORITY_PUSHBACK)
+			_push(planar, PRIORITY_FLINCH if kind == &"flinch" else PRIORITY_PUSHBACK, hit.reaction_speed_cap)
 			if airborne and hit.damage > 0.0:
 				air.hold(tuning.enemy_air_hit_hold_ticks)
 				return &"air_hold"
 			return kind
 		&"launch":
 			_add_stun(stun)
-			_push(planar, PRIORITY_STRONG)
-			if airborne:
-				air.hold(tuning.enemy_air_hit_hold_ticks) # A second launcher freezes, never relaunches.
-				return &"air_hold"
-			var upward: float = hit.knockback.y if hit.knockback.is_finite() and hit.knockback.y > 0.0 else tuning.launcher_upward_speed * maxf(hit.potency, 0.0)
-			if upward <= 0.0:
-				return &"flinch"
-			air.launch(upward, tuning.enemy_air_hit_hold_ticks)
-			_last_actual_vertical_velocity = 0.0
-			return &"launch"
+			_push(planar, PRIORITY_STRONG, hit.reaction_speed_cap)
+			return _launch_vertical(hit, airborne)
 		&"knockdown":
-			_push(planar, PRIORITY_STRONG)
+			_push(planar, PRIORITY_STRONG, hit.reaction_speed_cap)
 			if airborne:
 				_down_on_landing = true
 			else:
@@ -190,6 +207,16 @@ func _decide(hit: HitData, airborne: bool) -> StringName:
 			air.slam(_slam_speed)
 			return &"slam"
 	return &"none"
+
+func _launch_vertical(hit: HitData, already_airborne: bool) -> StringName:
+	if already_airborne:
+		air.hold(tuning.enemy_air_hit_hold_ticks)
+		return &"air_hold"
+	var upward: float = hit.knockback.y if hit.knockback.is_finite() and hit.knockback.y > 0.0 else tuning.launcher_upward_speed * maxf(hit.potency, 0.0)
+	if upward <= 0.0: return &"flinch"
+	air.launch(upward, tuning.enemy_air_hit_hold_ticks)
+	_last_actual_vertical_velocity = 0.0
+	return &"launch"
 
 ## 1 when a get-up starts, 0 when it ends (presentation easing only).
 func get_up_fraction() -> float:
@@ -234,7 +261,7 @@ func step(delta: float, position: Vector3, desired_velocity: Vector3, grounded: 
 		_step_down(delta)
 	var horizontal: Vector3
 	if gather.active():
-		horizontal = gather.velocity_at(position, delta) if delta > 0.0 else Vector3.ZERO
+		horizontal = gather.velocity_at(position, delta, flying) if delta > 0.0 else Vector3.ZERO
 	elif _throwing:
 		var travel_step := minf(delta, _throw_seconds_left)
 		horizontal = planar_velocity * (travel_step / delta) if delta > 0.0 else Vector3.ZERO
@@ -249,7 +276,9 @@ func step(delta: float, position: Vector3, desired_velocity: Vector3, grounded: 
 			planar_velocity = Vector3.ZERO
 			_priority = PRIORITY_NONE
 	var vertical := 0.0
-	if _slamming:
+	if flying and gather.active():
+		vertical = horizontal.y
+	elif _slamming:
 		vertical = -_slam_speed
 	elif _throwing:
 		vertical = air.step(_throw_gravity, delta) if delta > 0.0 else air.vertical_velocity
@@ -310,8 +339,10 @@ func after_move(actual_velocity: Vector3, grounded: bool) -> void:
 		elif drop_hold > 0.0:
 			_enter_knockdown(drop_hold)
 
-func begin_gather(provider: Node, speed: float) -> bool:
+func begin_gather(provider: Node, speed: float, proximity: bool = false) -> bool:
 	if _defeated or provider == null or _armor_closed():
+		return false
+	if proximity and (_throwing or _slamming or _down != Down.NONE or (gather.active() and gather.provider != provider)):
 		return false
 	gather.begin(provider, speed)
 	_throwing = false
@@ -336,16 +367,28 @@ func _add_stun(seconds: float) -> void:
 		# Ordinary flinch never outlives an elite's opening.
 		stun_seconds_left = minf(stun_seconds_left, _opening_left)
 
-func _push(planar: Vector3, priority: int) -> void:
+func _push(planar: Vector3, priority: int, captured_speed_cap: float = 0.0) -> void:
 	if planar.is_zero_approx():
 		return
-	var incoming := planar.limit_length(profile.max_horizontal_speed)
+	var speed_cap := profile.max_horizontal_speed
+	if is_finite(captured_speed_cap) and captured_speed_cap > 0.0:
+		speed_cap = minf(captured_speed_cap, 12.0)
+	var incoming := planar.limit_length(speed_cap)
 	if priority < _priority and not planar_velocity.is_zero_approx():
 		return # A weaker reaction never redirects a stronger one.
 	if priority == _priority and incoming.length() < planar_velocity.length():
 		return
 	planar_velocity = incoming
 	_priority = priority
+
+func _replace_downed_displacement(planar: Vector3, captured_speed_cap: float) -> void:
+	if planar.is_zero_approx() or not planar.is_finite():
+		return
+	var cap := profile.max_horizontal_speed
+	if is_finite(captured_speed_cap) and captured_speed_cap > 0.0:
+		cap = minf(captured_speed_cap, 12.0)
+	planar_velocity = planar.limit_length(cap)
+	_priority = PRIORITY_STRONG
 
 func _enter_knockdown(hold_seconds: float = -1.0) -> void:
 	stun_seconds_left = 0.0 # No flinch is banked past recovery.

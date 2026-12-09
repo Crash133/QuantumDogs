@@ -1,5 +1,18 @@
 # Greatsword Dispersal and High-Heat Motif Implementation Plan
 
+## C0 decision superseding the original proposal
+
+The user approved the reviewed move roles on 2026-12-09. Read
+[the C0 handoff](2026-12-09-greatsword-c0-handoff.md) before C1-C3.
+Slam/Earthquake use small forward pushes (4 m/s starting proposal); Slam Ground
+and Circle use strong radial dispersal; Fissure launches forward/upward
+(finishers start at 12 m/s horizontal, Fissure 6 m/s upward, subject to measured
+tuning). Finishers can disperse already-down non-elites, and Fissure can launch
+them. Preserve the existing deliberate aerial-follow opportunity. Keep all
+base damage/heat, geometry, timing and elite restrictions intact. This replaces
+the original all-moves-strong impulse proposal below; numeric tuning remains
+unmeasured. C0 is complete; implementation has not been started by this review.
+
 > **For agentic workers:** Use superpowers:executing-plans after the main session reviews this separate weapon proposal. This side conversation produced a plan only.
 
 **Goal:** Make Greatsword the crowd-dispersal counterpart to Rocket Lance's pull: strong knockback and far launches against non-elite enemies, alongside its high heat damage.

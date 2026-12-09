@@ -55,17 +55,15 @@ func prepare_run_resources() -> bool:
 	paths.append(BOOTSTRAP_SCENE)
 	paths.append_array(EnemyCatalog.SCENE_PATHS.values())
 	for path in paths:
-		if ResourceLoader.load_threaded_request(path) != OK:
+		# Godot 4.7.2's threaded load of these scripted resources leaks
+		# zero-reference objects at shutdown. Initialize them on the main
+		# thread, yielding between assets so the loading screen can render.
+		await get_tree().process_frame
+		var resource := ResourceLoader.load(path)
+		if resource == null:
 			last_flow_error = "Could not load " + path.get_file()
 			return false
-		var status := ResourceLoader.load_threaded_get_status(path)
-		while status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			await get_tree().process_frame
-			status = ResourceLoader.load_threaded_get_status(path)
-		if status != ResourceLoader.THREAD_LOAD_LOADED:
-			last_flow_error = "Could not load " + path.get_file()
-			return false
-		resources.append(ResourceLoader.load_threaded_get(path))
+		resources.append(resource)
 	for resource in resources:
 		if resource is WeaponData:
 			await CombatPoseMixer.prepare_weapon_clips(resource, get_tree())

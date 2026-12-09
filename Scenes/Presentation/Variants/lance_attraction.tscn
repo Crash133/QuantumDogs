@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Presentation/lance_attraction_effect.gd" id="1_gubo2"]
+
+[node name="LanceAttraction" type="Node3D" unique_id=2138764916]
+script = ExtResource("1_gubo2")

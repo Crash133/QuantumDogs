@@ -1,16 +1,17 @@
-[gd_resource type="Resource" script_class="WeaponData" format=3 uid="uid://bv0m832rdjigo"]
+[gd_resource type="Resource" script_class="WeaponData" format=3]
 
 [ext_resource type="Script" path="res://Scripts/Combat/combo_node.gd" id="1_7cyrt"]
-[ext_resource type="Script" uid="uid://cq38ys2it828d" path="res://Scripts/Combat/weapon_ability.gd" id="1_bondj"]
+[ext_resource type="Script" path="res://Scripts/Combat/weapon_ability.gd" id="1_bondj"]
 [ext_resource type="Script" path="res://Scripts/Combat/combo_edge.gd" id="2_3k2nv"]
 [ext_resource type="Script" path="res://Scripts/Combat/hit_spec.gd" id="3_ukltk"]
-[ext_resource type="Script" uid="uid://c0sry7v5hmkgk" path="res://Scripts/Combat/combo_cancel_window.gd" id="4_o11mo"]
+[ext_resource type="Script" path="res://Scripts/Combat/combo_cancel_window.gd" id="4_o11mo"]
 [ext_resource type="Script" path="res://Scripts/Combat/combo_graph.gd" id="4_xk4kg"]
-[ext_resource type="PackedScene" uid="uid://d4h6is7xnrjfl" path="res://Scenes/Weapons/greatsword.tscn" id="5_i44a0"]
+[ext_resource type="PackedScene" path="res://Scenes/Weapons/greatsword.tscn" id="5_i44a0"]
 [ext_resource type="Script" path="res://Scripts/Combat/weapon_data.gd" id="6_bondj"]
-[ext_resource type="Script" uid="uid://cwtm3r2hk4whv" path="res://Scripts/Combat/hitbox_profile.gd" id="hp_script"]
-[ext_resource type="PackedScene" uid="uid://bqgixi31gejoa" path="res://Assets/Objects/LaceGame.glb" id="rig_scene"]
-[ext_resource type="Script" uid="uid://co75ynll48mu8" path="res://Scripts/Combat/weapon_poses.gd" id="wp_script"]
+[ext_resource type="Resource" path="res://Resources/Combat/greatsword_impact_tuning.tres" id="7_o11mo"]
+[ext_resource type="Script" path="res://Scripts/Combat/hitbox_profile.gd" id="hp_script"]
+[ext_resource type="PackedScene" path="res://Assets/Objects/LaceGame.glb" id="rig_scene"]
+[ext_resource type="Script" path="res://Scripts/Combat/weapon_poses.gd" id="wp_script"]
 
 [sub_resource type="Resource" id="Resource_nj6pt"]
 script = ExtResource("4_o11mo")
@@ -51,6 +52,9 @@ damage = 25.2
 stun_ticks = 18
 heat = 40.0
 reaction_kind = &"knockdown"
+reaction_speed_cap = 8.0
+greatsword_impact_tuning = ExtResource("7_o11mo")
+displacement_mode = &"starter_forward"
 feedback_cue_id = &"heavy_hit"
 
 [sub_resource type="Resource" id="Resource_f41r6"]
@@ -107,6 +111,9 @@ damage = 25.2
 stun_ticks = 18
 heat = 40.0
 reaction_kind = &"knockdown"
+reaction_speed_cap = 8.0
+greatsword_impact_tuning = ExtResource("7_o11mo")
+displacement_mode = &"starter_forward"
 feedback_cue_id = &"heavy_hit"
 
 [sub_resource type="Resource" id="Resource_aiqri"]
@@ -150,6 +157,10 @@ damage = 25.2
 stun_ticks = 18
 heat = 40.0
 reaction_kind = &"knockdown"
+reaction_speed_cap = 12.0
+greatsword_impact_tuning = ExtResource("7_o11mo")
+displacement_mode = &"contact_radial"
+allow_downed_displacement = true
 feedback_cue_id = &"heavy_hit"
 
 [sub_resource type="Resource" id="Resource_bpwss"]
@@ -193,6 +204,10 @@ damage = 25.2
 stun_ticks = 18
 heat = 40.0
 effect = &"launch"
+reaction_speed_cap = 12.0
+greatsword_impact_tuning = ExtResource("7_o11mo")
+displacement_mode = &"fissure_forward"
+allow_downed_displacement = true
 feedback_cue_id = &"heavy_hit"
 
 [sub_resource type="Resource" id="Resource_4wbxm"]
@@ -235,6 +250,10 @@ damage = 25.2
 stun_ticks = 18
 heat = 40.0
 reaction_kind = &"knockdown"
+reaction_speed_cap = 12.0
+greatsword_impact_tuning = ExtResource("7_o11mo")
+displacement_mode = &"actor_radial"
+allow_downed_displacement = true
 feedback_cue_id = &"heavy_hit"
 
 [sub_resource type="Resource" id="Resource_7ybut"]

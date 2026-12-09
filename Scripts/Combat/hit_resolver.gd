@@ -33,6 +33,8 @@ func resolve_contact(spec: HitSpec, potency: float, source: Variant, target: Var
 	hit.interrupts_armor = spec.interrupts_armor
 	if hit.knockback != Vector3.ZERO:
 		hit.knockback = _knockback_basis(source, attack_basis) * hit.knockback
+	_capture_greatsword_policy(hit, spec, weapon_id, target)
+	_resolve_greatsword_displacement(hit, spec, weapon_id, source, target, attack_basis, contact_context, potency)
 	if hit.reaction_kind == &"overhead_throw":
 		_configure_overhead_throw(hit, spec, source, target, attack_basis)
 	hit.heat = spec.heat * potency * multipliers.y
@@ -57,12 +59,19 @@ func resolve_contact(spec: HitSpec, potency: float, source: Variant, target: Var
 	source = _live_object(source)
 	hit.source = source
 	var battery_target: bool = target.has_method("get_battery_meter")
+	if target.has_method("get_incoming_damage_multiplier"):
+		var incoming: Variant = target.call("get_incoming_damage_multiplier", hit)
+		if incoming is float or incoming is int:
+			var incoming_value := float(incoming)
+			hit.damage *= incoming_value if is_finite(incoming_value) and incoming_value >= 0.0 else 1.0
 	var application_result: Variant = target.take_hit(hit)
 	var landed := true
 	if battery_target:
 		landed = application_result == DefenseResolver.Result.DAMAGED
 	if not landed:
 		return hit
+	if spec.weakening_tuning != null and hit.damage > 0.0 and is_finite(hit.damage) and hit.weapon_id == &"mantis_blades" and source != null and source.has_method("get_faction") and source.get_faction() == &"player" and is_instance_valid(target) and target.has_method("is_alive") and target.is_alive() and target.has_method("apply_weakening"):
+		target.call("apply_weakening", spec.weakening_tuning)
 	source = _live_object(source)
 	# Follow only an accepted launch, never a merely requested one.
 	if is_instance_valid(target) and hit.reaction_outcome == &"launch" and target is Node3D and target.has_method("is_alive") and target.is_alive() and source != null and source.has_method("on_enemy_launched"):
@@ -120,6 +129,68 @@ func _reaction_kind(spec: HitSpec) -> StringName:
 		_warned_reaction_kinds[spec.reaction_kind] = true
 		push_warning("Unknown reaction_kind '%s' on a HitSpec; expected one of %s. No reaction is applied." % [spec.reaction_kind, REACTION_KINDS])
 	return &""
+
+func _capture_greatsword_policy(hit: HitData, spec: HitSpec, weapon_id: StringName, target: Object) -> void:
+	if hit == null or spec == null or weapon_id != &"greatsword" or not is_instance_valid(target):
+		return
+	if _target_is_elite(target):
+		return
+	var tuning: Resource = spec.greatsword_impact_tuning
+	if tuning == null or not is_finite(spec.reaction_speed_cap) or spec.reaction_speed_cap <= 0.0:
+		return
+	var tuning_cap: Variant = tuning.get("maximum_horizontal_speed")
+	if not (tuning_cap is float or tuning_cap is int) or not is_finite(float(tuning_cap)) or float(tuning_cap) <= 0.0:
+		return
+	hit.reaction_speed_cap = clampf(spec.reaction_speed_cap, 0.0, minf(12.0, float(tuning_cap)))
+	hit.allows_downed_displacement = spec.allow_downed_displacement and hit.reaction_kind in [&"knockdown", &"launch"] and hit.reaction_speed_cap > 0.0
+
+func _resolve_greatsword_displacement(hit: HitData, spec: HitSpec, weapon_id: StringName, source: Object, target: Object, attack_basis: Variant, contact_context: HitContactContext, potency: float) -> void:
+	if hit == null or spec == null or weapon_id != &"greatsword" or hit.reaction_speed_cap <= 0.0 or not target is Node3D:
+		return
+	if _target_is_elite(target):
+		return
+	var tuning: Resource = spec.greatsword_impact_tuning
+	if tuning == null:
+		return
+	var speed := 0.0
+	var upward := 0.0
+	match spec.displacement_mode:
+		&"starter_forward":
+			speed = float(tuning.get("starter_forward_speed"))
+		&"contact_radial", &"actor_radial":
+			speed = float(tuning.get("finisher_radial_speed"))
+		&"fissure_forward":
+			speed = float(tuning.get("fissure_forward_speed"))
+			upward = float(tuning.get("fissure_upward_speed"))
+		_:
+			return
+	var safe_potency := maxf(potency, 0.0) if is_finite(potency) else 0.0
+	speed = minf(maxf(0.0, speed) * safe_potency, hit.reaction_speed_cap)
+	upward = maxf(0.0, upward) * safe_potency
+	var direction := Vector3.ZERO
+	if spec.displacement_mode in [&"contact_radial", &"actor_radial"] and source is Node3D:
+		var origin: Vector3 = (source as Node3D).global_position
+		if spec.displacement_mode == &"contact_radial" and contact_context != null and contact_context.has_hitbox_transform:
+			origin = contact_context.hitbox_transform.origin
+		direction = (target as Node3D).global_position - origin
+		direction.y = 0.0
+		if direction.is_zero_approx():
+			direction = _knockback_basis(source, attack_basis) * Vector3(0.0, 0.0, -1.0)
+			direction.y = 0.0
+	else:
+		direction = _knockback_basis(source, attack_basis) * Vector3(0.0, 0.0, -1.0)
+	direction.y = 0.0
+	if direction.is_zero_approx() or not direction.is_finite():
+		return
+	hit.knockback = direction.normalized() * speed + Vector3.UP * upward
+
+func _target_is_elite(target: Object) -> bool:
+	if target == null:
+		return false
+	for property in target.get_property_list():
+		if StringName(property.name) == &"elite":
+			return bool(target.get("elite"))
+	return false
 
 func _source_hit_multipliers(source: Variant, weapon_id: StringName) -> Vector2:
 	if source == null or not source.has_method("get_outgoing_hit_multipliers"):

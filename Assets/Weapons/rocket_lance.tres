@@ -16,6 +16,10 @@
 
 [sub_resource type="Resource" id="GatherThrowAbility_ghost_drill"]
 script = ExtResource("gt_script")
+gather_all_combo_nodes = true
+accept_any_effect = true
+proximity_radius = 4.0
+pull_flying_vertically = true
 
 [sub_resource type="Resource" id="CommittedLunge"]
 script = ExtResource("commit_script")

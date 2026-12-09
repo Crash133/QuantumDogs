@@ -1,6 +1,8 @@
 class_name WeaponAbilityHost
 extends Node
 
+signal gather_chain_ended(position: Vector3)
+
 ## Created by CombatHitAdapter. Builds runtimes for the equipped weapon's
 ## abilities, swaps them on weapon change and forwards combat signals.
 
@@ -119,6 +121,28 @@ func gather_position() -> Vector3:
 			return runtime.gather_position()
 	return Vector3.ZERO
 
+func presentation_gather_position() -> Vector3:
+	for runtime in runtimes:
+		if runtime is GatherThrowAbility.Runtime:
+			return runtime.presentation_position()
+	return gather_position()
+
+func gather_speed_at(position: Vector3) -> float:
+	for runtime in runtimes:
+		if runtime is GatherThrowAbility.Runtime and runtime.is_gathering(): return runtime.pull_speed_at(position)
+	return 0.0
+
+func gather_pulls_flying() -> bool:
+	for runtime in runtimes:
+		if runtime is GatherThrowAbility.Runtime and runtime.is_gathering(): return runtime.ability.pull_flying_vertically
+	return false
+
+func gather_allows_launch(hit: HitData) -> bool:
+	if hit == null or hit.source != context.combatant or context.weapon == null or hit.weapon_id != context.weapon.id: return false
+	for runtime in runtimes:
+		if runtime is GatherThrowAbility.Runtime and runtime.is_gathering(): return runtime.ability.proximity_radius > 0.0
+	return false
+
 func signature_lunge_intent(actor_position: Vector3, delta: float) -> Dictionary:
 	if context.controller == null:
 		return {}
@@ -134,6 +158,8 @@ func signature_lunge_intent(actor_position: Vector3, delta: float) -> Dictionary
 func _on_combo_cancelled() -> void:
 	for runtime in runtimes:
 		runtime.cancel_movement()
+		if runtime.has_method("cancel_gather"):
+			runtime.call("cancel_gather")
 
 func allows_attack_movement() -> bool:
 	for runtime in runtimes:

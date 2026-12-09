@@ -233,4 +233,3 @@ func _submit_hurtboxes() -> void:
 		ids.append(id)
 		positions.append(proxy.native_base_position())
 	native_manager.update_hurtboxes(ids, positions)
-

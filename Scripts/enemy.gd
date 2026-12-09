@@ -10,6 +10,7 @@ var _terminal: bool = false
 var _parry_cooldown: int = 0
 var _parry_tick_fraction: float = 0.0
 var _parry_rng := RandomNumberGenerator.new()
+var _weakening_state := EnemyWeakeningState.new()
 var _time_domains: Node
 var _action_leases: Node
 @export var enemy_attacks_enabled: bool = false
@@ -132,12 +133,14 @@ func despawn() -> void:
 	if _terminal:
 		return
 	_terminal = true
+	_weakening_state.clear()
 	if reactions != null:
 		reactions.mark_defeated()
 	despawned.emit(self)
 	queue_free()
 
 func _exit_tree() -> void:
+	_weakening_state.clear()
 	if not _terminal:
 		_terminal = true
 		despawned.emit(self)
@@ -221,6 +224,7 @@ func _physics_process_body(delta: float) -> void:
 			tree.advance(local_delta)
 		_slide()
 		return
+	_weakening_state.advance(local_delta)
 	var controller := _role_controller()
 	if controller != null and controller.has_method("step_physics"):
 		controller.step_physics(local_delta)
@@ -251,6 +255,8 @@ func _physics_process_body(delta: float) -> void:
 
 ## Once the downed hold ends the drone climbs back to its hover height and flies again.
 func _apply_drone_recovery(simulated_velocity: Vector3) -> Vector3:
+	if reactions != null and reactions.gather.active():
+		return simulated_velocity
 	if _recover_flight and is_on_floor() and not reactions.blocks_actions():
 		_recover_flight = false
 		_rising = true
@@ -291,6 +297,19 @@ func take_hit(hit: HitData) -> void:
 	if reactions.blocks_actions():
 		_cancel_role_attack()
 
+func get_weakening_state() -> EnemyWeakeningState:
+	return _weakening_state
+
+func get_incoming_damage_multiplier(hit: HitData) -> float:
+	if hit == null or hit.weapon_id.is_empty() or hit.source == null or not is_instance_valid(hit.source) or not hit.source.has_method("get_faction") or hit.source.get_faction() != &"player":
+		return 1.0
+	var multiplier := _weakening_state.get_damage_multiplier()
+	return multiplier if is_finite(multiplier) and multiplier >= 0.0 else 1.0
+
+func apply_weakening(tuning_resource: EnemyWeakeningTuning) -> void:
+	if is_alive():
+		_weakening_state.apply_hit(tuning_resource)
+
 ## The player parried this enemy's attack: open elite armor and stop the swing.
 func on_attack_parried() -> void:
 	if not is_alive():
@@ -317,6 +336,11 @@ func get_combat_center() -> Vector3:
 ## Returns whether the lease was accepted (closed elite armor refuses it).
 func begin_combat_gather(provider: Node, speed: float) -> bool:
 	return reactions != null and is_alive() and reactions.begin_gather(provider, speed)
+
+func begin_combat_proximity_gather(provider: Node, speed: float) -> bool:
+	if is_instance_valid(_action_leases) and _action_leases.has_method("is_execution_victim") and _action_leases.is_execution_victim(self):
+		return false
+	return reactions != null and is_alive() and reactions.begin_gather(provider, speed, true)
 
 func end_combat_gather(provider: Node, release_velocity: Vector3) -> void:
 	if reactions != null:
@@ -387,6 +411,7 @@ func _on_combat_staggered(duration: int) -> void:
 
 
 func _on_health_component_died(amount: float) -> void:
+	_weakening_state.clear()
 	if reactions != null:
 		reactions.mark_defeated()
 	if not _terminal:

@@ -29,6 +29,7 @@ func trail_ticks(node: ComboNode) -> Vector2i:
 	for spec in node.hit_specs:
 		if spec == null:
 			continue
-		span.x = spec.active_ticks.x if span.x < 0 else mini(span.x, spec.active_ticks.x)
-		span.y = maxi(span.y, spec.active_ticks.y)
+		for window in spec.resolved_active_windows():
+			span.x = window.x if span.x < 0 else mini(span.x, window.x)
+			span.y = maxi(span.y, window.y)
 	return span

@@ -16,6 +16,11 @@ enum HitPolicy {
 @export var effect: StringName
 ## Requested reaction (see HitSpec.reaction_kind); empty = no reaction.
 @export var reaction_kind: StringName = &"flinch"
+## Zero is neutral; HitResolver captures a bounded value only for eligible
+## Greatsword contacts. EnemyReactionController keeps ownership of movement.
+var reaction_speed_cap: float = 0.0
+## A downed non-elite may be displaced only by an explicitly authored finisher.
+var allows_downed_displacement: bool = false
 @export var interrupts_armor: bool = false
 ## Runtime result the target fills before hit_landed: none, resisted, flinch,
 ## pushback, launch, air_hold, knockdown, slam or defeated. Presentation reads it.

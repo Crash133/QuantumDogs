@@ -11,10 +11,11 @@ extends WeaponAbility
 @export var projectile_speed: float = 20.0
 @export_range(1, 600, 1, "suffix:ticks @60Hz") var projectile_lifetime_ticks: int = 24
 @export var projectile_radius: float = 0.6
+@export_range(1.2, 6.0, 0.1, "suffix:m") var projectile_width: float = 3.0
 
 func validate(_weapon: WeaponData) -> Array[String]:
 	var errors: Array[String] = []
-	if attacks_to_charge < 1 or projectile_speed <= 0.0 or projectile_lifetime_ticks < 1 or projectile_radius <= 0.0:
+	if attacks_to_charge < 1 or not is_finite(projectile_speed) or projectile_speed <= 0.0 or projectile_lifetime_ticks < 1 or not is_finite(projectile_radius) or projectile_radius <= 0.0 or not is_finite(projectile_width) or projectile_width <= 0.0:
 		errors.append("ChargedProjectileAbility needs positive charge, speed, lifetime and radius")
 	return errors
 
@@ -57,7 +58,8 @@ class Runtime extends WeaponAbilityRuntime:
 		var data := CombatProjectileData.new()
 		data.speed = config.projectile_speed
 		data.lifetime_ticks = config.projectile_lifetime_ticks
-		data.profile_size = Vector3.ONE * config.projectile_radius
+		data.profile_shape = "box"
+		data.profile_size = Vector3(config.projectile_width, config.projectile_radius, 0.24)
 		data.collision_mask = first.collision_mask
 		data.hit_spec = first.hit_spec
 		var pose := first.global_transform
@@ -65,4 +67,4 @@ class Runtime extends WeaponAbilityRuntime:
 			pose = CombatHitAdapter.actor_attack_pose(context.combatant as Node3D, context.controller.attack_direction)
 		var flight := context.spawn_projectile(data, pose)
 		if flight != null:
-			SaberPlasmaVisual.attach(flight, data.profile_size.x)
+			SaberPlasmaVisual.attach(flight, config.projectile_radius, config.projectile_width)

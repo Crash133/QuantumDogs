@@ -7,6 +7,7 @@ This is a handoff guide only. Creating it does not start implementation or deleg
 - [Lance attraction black hole](2026-12-09-lance-attraction-black-hole-vfx.md)
 - [Mantis weakening and faulty circuit](2026-12-09-mantis-weakening-faulty-circuit.md)
 - [Greatsword dispersal and high heat](2026-12-09-greatsword-dispersal-high-heat.md)
+- [Step 0 integration map and A1 starting handoff](2026-12-09-combat-motifs-integration-map.md)
 
 The source plans contain the detailed requirements and proposed interfaces. Read the relevant source plan before each feature. This guide groups its checkbox steps into bounded prompts; every task follows the test, implementation and verification cycle below. Source filenames and interfaces describe the inspected code at planning time: confirm their current equivalents rather than creating duplicate systems.
 
@@ -36,6 +37,12 @@ through Godot scene/node tools and save with godot_scene_save; do not
 hand-edit .tscn text. Do not modify .godot or lose resource UID/import files.
 If a required tool or engine check is unavailable, report the specific
 limitation and leave the corresponding verification explicitly incomplete.
+Missing godot_status alone does not block implementation: discover available
+Godot tools and continue with godot_project_info when available. If MCP is
+unavailable, use the installed Godot executable for script checks and targeted
+tests where possible. Do not claim these replace missing MCP or visual checks.
+Do not hand-edit scenes as a fallback; leave tool-dependent scene work blocked
+and report it. Continue independent script/test work that can be verified.
 
 Read the relevant source plan and preceding handoff. Inspect current code;
 reuse authoritative damage, presentation, lifecycle and reaction hooks.
@@ -83,11 +90,36 @@ this review step.
 
 ## Plan A — Lance attraction black hole
 
+**Latest gameplay clarification:** All Lance combo attacks can enroll only
+enemies they actually strike into the existing pull. No proximity aura.
+Keep those targets gathering through the full chain, then release using the
+existing procedure. Only Stoke performs expansion/constriction; other moves
+keep the effect steady. The closing explosion stays visual-only. Read the
+source plan's "Latest gameplay clarification: landed Lance attacks pull"
+before any older prompt. It overrides Stoke-only gather lifetime and immediate
+Circle@Stoke release checks. Extend authoritative gathering, not VFX forces;
+include real movement/elite/contact parity tests in implementation and audit.
+
+**Revision notice (2026-12-09):** Read the source plan's opening section,
+"Current revision: all Lance combos and a closing explosion", before executing
+any A task. It supersedes the older prompts below wherever they require
+Stoke-only visibility, cleanup at Circle@Stoke, or no closing explosion.
+Extend the current implementation: one visual throughout each full Lance chain,
+one visual-only explosion at natural chain completion, Stoke-only stroke pulses,
+and interruption/reset cleanup. The source revision contains replacement A1-A3
+acceptance checks. Do not change gathering mechanics to widen visual lifetime.
+Existing A4 audits must include the revised lifetime, anchor and explosion checks.
+User clarification: only Stoke performs attack-driven expansion/constriction;
+all other Lance attacks keep the black hole steady. The combo-ending explosion
+is separate from these Stoke pulses. Test non-Stoke phases produce no pulses.
+
 ### A1 — Luna: provider lifecycle and one pulse per stroke
 
 ```text
 Implement Task 1 of the Lance source plan: provider-driven presentation
-lifecycle. Read Sol's integration map first.
+lifecycle. Read Docs/superpowers/plans/2026-12-09-combat-motifs-integration-map.md
+first. That file is the preceding Step 0 handoff for A1; there is no earlier
+implementation handoff required for this first task.
 
 Write and run failing tests for: no effect at idle; exactly one continuous
 effect during five Stoke loops and beyond existing VFX lifetime caps;

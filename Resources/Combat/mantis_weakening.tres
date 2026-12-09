@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="EnemyWeakeningTuning" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Scripts/Combat/enemy_weakening_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+damage_bonus_per_hit = 0.05
+maximum_damage_bonus = 0.25
+expiry_seconds = 2.0

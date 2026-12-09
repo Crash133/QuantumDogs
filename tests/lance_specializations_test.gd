@@ -116,17 +116,38 @@ func _run() -> void:
 		arena.player.combat_controller.combo.node_tick = tick
 		await physics_frame
 	check(gathered.reactions.gather.active(), "Stoke still gathers accepted contacts")
-	_start(arena, &"Circle@Stoke")
+	var presenter: LanceAttractionPresenter = arena.feedback.lance_attraction_presenter
+	var continuous_effect := presenter.effect
+	check(continuous_effect != null, "Lance combo starts one persistent attraction effect")
+	var stoke_pulses := continuous_effect.pulse_count if continuous_effect != null else -1
+	# Advance a real combo link without cancelling the provider's chain lease.
+	arena.player.combat_controller.combo.current_node = arena.player.combat_controller.combo.weapon.graph.get_node(&"Circle@Stoke")
+	arena.player.combat_controller.combo.attack_serial += 1
+	arena.player.combat_controller.combo.node_tick = 0
 	for i in 2:
 		await physics_frame
-	check(not gathered.reactions.gather.active() and gathered.reactions.planar_velocity.z < -7.9, "entering Circle still releases gathered enemies forward")
+	check(gathered.reactions.gather.active(), "Stoke-to-Circle link retains gathered target lease")
+	check(presenter.effect == continuous_effect, "linked move keeps the same attraction effect")
+	check(continuous_effect != null and continuous_effect.pulse_count == stoke_pulses, "Circle@Stoke shared variant does not create a Stoke pulse")
+	arena.player.combat_controller.combo.current_node = null
+	for i in 2:
+		await physics_frame
+	check(not gathered.reactions.gather.active() and gathered.reactions.planar_velocity.z < -7.9, "natural chain completion releases gathered enemies using existing forward release")
+	check(continuous_effect != null and continuous_effect.explosion_count == 1, "natural chain completion starts exactly one visual-only closing explosion")
 	arena.queue_free()
 	await process_frame
 
 	arena = await _arena()
 	var distant: Enemy = arena.enemies_root.get_child(0)
 	distant.global_position = Vector3(0, 0, -5)
-	await _swing(arena, &"Fire")
+	var fire_node := _start(arena, &"Fire")
+	for tick in range(fire_node.duration_ticks + 1):
+		arena.player.combat_controller.combo.node_tick = tick
+		await physics_frame
+		if tick == 12:
+			check(distant.reactions.gather.active(), "Fire's accepted contact enters the existing gather reaction without changing its hit path")
+	arena.player.combat_controller.combo.current_node = null
+	for i in 12: await physics_frame
 	check(is_equal_approx(_health(distant), 4990.0), "Fire keeps its existing six-metre cone and ten damage")
 	arena.queue_free()
 	await process_frame

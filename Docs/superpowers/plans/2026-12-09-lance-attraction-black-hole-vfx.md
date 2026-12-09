@@ -1,5 +1,145 @@
 # Lance Attraction-Point Mini Black Hole VFX Implementation Plan
 
+## Current revision: all Lance combos and a closing explosion
+
+### Latest gameplay clarification: landed Lance attacks pull
+
+The user clarified that non-Stoke attacks also create the black hole **and
+actually pull enemies**, then selected **only enemies struck by Lance attacks**,
+matching Stoke's contact-based enrollment. This supersedes this revision's
+earlier presentation-only/no-new-pull restrictions and any instruction to keep
+gathering active exclusively on Stoke. It does not authorize a proximity aura,
+extra damage, altered attack geometry, or a damaging closing explosion.
+
+- All Rocket Lance combo moves participate in the existing gather procedure.
+  Only valid, accepted, positive-damage Lance contacts enroll living eligible
+  enemies; use the existing gather acceptance/armor rules. Misses, parries,
+  blocked/zero-damage contacts and unstruck nearby enemies do not enroll.
+- Use the same authoritative attraction point, gather speed, target leases,
+  reaction ownership and safe release mechanisms already used by Stoke. Expose
+  existing tuning rather than inventing another force system or changing values.
+- Keep enrolled targets pulling through linked Lance moves, including
+  Circle@Stoke, until the full chain finishes or is interrupted. This deliberately
+  replaces the old release-on-leaving-Stoke behavior. Normal completion releases
+  through the existing gameplay release procedure and plays one visual explosion;
+  interruption/switch/death/reset retain safe lifecycle cleanup. Do not add a new
+  explosion impulse or change existing release speed as part of this revision.
+- **Only Stoke** performs expansion/constriction pulses. Every other Lance move
+  keeps the black hole steady while its landed contacts can enroll targets.
+  Decouple pulse eligibility from is_gathering(): gathering alone no longer
+  proves that the current move is Stoke. Use the actual authored move identity.
+- Do not change damage, heat, hit windows, combo edges or contact geometry.
+  Retain Fire's existing contact path and High Throw's authored launch request;
+  test how gathering arbitrates these contacts through the current controller.
+  If preserving a requested reaction conflicts with sustained pulling, report
+  that concrete gameplay conflict rather than silently changing another move.
+
+Implementation correction: the equipped GatherThrowAbility runtime should own
+the broader Lance-chain lease lifetime and landed-contact admission. Extend its
+data/policy minimally with defaults preserving other uses; do not merely make
+the presenter apply forces or return true from a visual-only query. Preserve
+captured weapon identity and leave expired/switched contacts unable to revive
+a finished chain. Source weapon identity and chain liveness are separate checks.
+
+Revised tests must demonstrate: positive landed contacts from each Lance move
+enroll; unstruck nearby targets do not; non-Stoke moves never pulse; targets
+stay gathered across Stoke-to-Circle and other links; exactly one release/end
+explosion at natural completion; existing elite acceptance, collision and
+teardown safety; unchanged contact/hit/Style/damage/heat counts. Test actual
+gather movement, not only visual presence or authored flags. Old assertions
+requiring Circle@Stoke to release immediately are now historical and should be
+updated explicitly, with unrelated regression expectations preserved.
+
+Any text below requiring Circle@Stoke gameplay release or gathering to remain
+Stoke-only is superseded by this latest clarification. Plan A now includes
+this bounded gameplay extension as well as presentation, so its revised
+A1-A3 implementation and A4 audit must cover both.
+
+User revision on 2026-12-09: keep the black hole present during **all Rocket
+Lance combos**, and have it **explode when the combo ends**. This section
+supersedes every Stoke-only visibility, Circle@Stoke cleanup, and no-explosion/
+collapse-only requirement below. Older sections remain historical context.
+Extend the existing LanceAttractionPresenter/LanceAttractionEffect work; do
+not implement a second effect system or overwrite ongoing Plan A changes.
+
+### Revised behavior and scope
+
+- One continuous black hole starts when a Lance combo begins, including
+  non-Stoke opening moves and attacks that miss. Keep the same effect through
+  linked moves, normal recovery and Stoke loops. Do not restart or explode
+  between attacks belonging to the same chain.
+- Circle@Stoke releases gathered enemies through existing gameplay, but no
+  longer ends the visual just because gathering stopped. Fire, Lunge, Behind
+  Stab, High Throw and all Circle branches share the full-chain visual lifetime.
+- Keep the existing Stoke expansion/constriction pulses, one per owning Stoke
+  first-active phase. This revision does not add a pulse to every other move.
+  User clarification: **only Stoke expands/constricts during attacks**. Every
+  other Lance move keeps the continuous black hole at its steady baseline;
+  its attack phases must not trigger a pulse. The single combo-ending
+  explosion remains a separate closing effect.
+- At natural completion of the full chain, capture the last world position,
+  stop following the player and play one short outward energy explosion,
+  then free the effect. No explosion at every link or every trail-end cue.
+- The explosion is presentation-only under this plan's existing constraints:
+  no added damage, collider, pushback, gathering, heat, Style, camera impulse,
+  audio or hit-stop. Actual release/throw behavior remains owned by the
+  existing GatherThrowAbility and reaction controller.
+- Integration default: cancellation, weapon switch, death, provider/world
+  deletion, rebinding and reset clean up without a closing explosion. Treat
+  these separately from successful natural combo completion. This exit policy
+  is an implementation default, not an additional user-selected mechanic.
+- Retain dark core/cyan palette, readability and accessibility. Reduced motion
+  uses a restrained closing fade instead of violent outward expansion; zero
+  flash strength removes flashes. End size/duration are Inspector parameters;
+  do not label old pulse scale or gameplay radius as approved explosion values.
+
+### Integration corrections
+
+- is_gathering() remains the authoritative gameplay query for Stoke gathering
+  and pulse eligibility, **not** overall visual lifetime. Do not broaden it to
+  return true for all Lance moves; that could retain target leases incorrectly.
+- Observe the controller/combo lifecycle separately to distinguish chain links,
+  natural completion and interruption. Inspect current signal/state ordering;
+  do not infer chain completion from an individual attack's trail/end phase or
+  a transient presentation callback gap during a link.
+- WeaponAbilityHost.gather_position() currently returns Vector3.ZERO outside
+  active gathering. Do not use that value as the non-Stoke visual anchor. Reuse
+  the equipped GatherThrowAbility runtime's gather_position calculation or add
+  a side-effect-free visual-anchor query using the same authored distance and
+  captured attack facing. Do not duplicate the 2 m default in presentation or
+  change the gameplay gather contract. Preserve optional visual height offset.
+- Keep one active effect per owner/chain, including callback-order races. A
+  detached closing explosion may finish while a new chain starts; bound the
+  closing instance count and clean both active/closing effects on teardown.
+- Keep transient VFX lifetime caps from expiring the active black hole during
+  long chains. Use actor-local simulation/pause timing for pulses and closure.
+
+### Revised A1-A3 acceptance and handoff
+
+A1: first write failing regressions for all Lance opening moves, uninterrupted
+multi-move chains, Circle@Stoke continuing the visual after gameplay release,
+long Stoke loops, real anchor following outside gathering, and one effect
+across serial changes. Test exactly one explosion on natural completion and
+none on links/interruption/reset. Keep Stoke pulse deduplication and verify
+gather leases still release at their original transition. Run red then green.
+Explicitly test that non-Stoke first-active/trail phases leave the black hole
+at baseline and do not increment its pulse count, including Circle@Stoke.
+
+A2: extend the existing effect with a bounded closing explosion at the captured
+end position. Expose tuning; test rapid completion/restart, accessibility,
+pause/local time, bounded active/closing instances and cleanup. Preserve the
+existing continuous look and Stoke pulse requirements. No gameplay changes.
+
+A3: in CombatTesting inspect every Lance branch, misses, moving/turning,
+Fire/High Throw, long Stoke loops, Circle@Stoke, natural ending and interrupted
+chains. Compare damage/heat/reactions/gather release before and after. Run
+targeted tests and the feature-gate suite, inspect runtime errors, and record
+actual visuals separately from headless evidence. Any existing A1-A3 handoff
+against Stoke-only/collapse-only behavior is historical, not a pass for this
+revision. Save the revised handoff for A4 audit, then stop.
+
+## Original plan (superseded where this revision differs)
+
 > **For agentic workers:** Use superpowers:executing-plans after the main session reviews this handoff. This side conversation generated a plan only; no VFX or gameplay implementation was performed.
 
 **Goal:** Visualize Rocket Lance's existing attraction point as a continuous mini black hole that violently expands and constricts once per Stoke strike.

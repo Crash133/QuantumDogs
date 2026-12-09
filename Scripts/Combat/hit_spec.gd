@@ -17,6 +17,7 @@ enum Placement { ACTOR, WEAPON_MARKER }
 ## Node ticks (60 Hz) that clear this hitbox's hit-once set.
 @export var refresh_ticks: PackedInt32Array = PackedInt32Array()
 @export var damage: float = 0.0
+@export var weakening_tuning: EnemyWeakeningTuning
 ## Emission-only specs still provide charged projectile data without blade damage.
 @export var melee_contact_enabled: bool = true
 ## Split attacks share source recovery without multiplying its original budget.
@@ -33,6 +34,13 @@ enum Placement { ACTOR, WEAPON_MARKER }
 ## A target decides the outcome (armor may resist). effect = launch is a legacy
 ## alias for launch while this stays the default flinch.
 @export_custom(PROPERTY_HINT_ENUM_SUGGESTION, "none,flinch,pushback,launch,knockdown,slam,overhead_throw") var reaction_kind: StringName = &"flinch"
+## Optional Greatsword-only captured allowance. Zero preserves profile limits.
+@export_range(0.0, 20.0, 0.1, "suffix:m/s") var reaction_speed_cap: float = 0.0
+## Shared immutable tuning used only when this is a Greatsword contact.
+@export var greatsword_impact_tuning: Resource
+@export_custom(PROPERTY_HINT_ENUM_SUGGESTION, "none,starter_forward,contact_radial,actor_radial,fissure_forward") var displacement_mode: StringName = &"none"
+## Finishers can transfer existing down ownership only on non-elite targets.
+@export var allow_downed_displacement: bool = false
 ## Overhead throw only: endpoint behind the attacker, arc rise, and flight time.
 @export_range(0.2, 4.0, 0.1, "suffix:m") var throw_distance: float = 1.8
 @export_range(0.5, 3.5, 0.1, "suffix:m") var throw_height: float = 2.1

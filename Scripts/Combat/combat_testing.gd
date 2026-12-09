@@ -97,6 +97,7 @@ func _build_testing_hud() -> void:
 	_hud.name = "TestingHud"
 	add_child(_hud)
 	var panel := PanelContainer.new()
+	panel.add_to_group("world_label_obstacles")
 	panel.position = Vector2(18, 18)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.025, 0.04, 0.055, 0.92)

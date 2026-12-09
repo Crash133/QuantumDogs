@@ -25,6 +25,8 @@ extends Node
 @export var vfx_handler: FeedbackVfxHandler
 @export var attack_observer: AttackPresentationObserver
 var target_handler: FeedbackTargetHandler
+var lance_attraction_presenter: LanceAttractionPresenter
+var _presentation_world: Node3D
 const DAMAGE_NUMBER_HANDLER := preload("res://Scripts/GameFeel/feedback_damage_number_handler.gd")
 var damage_number_handler: Node
 
@@ -47,6 +49,7 @@ var _adapter: Node
 var _run: Node
 var _last_rank: int = 0
 var _reduced_motion: bool = false
+var _flash_strength: float = 1.0
 var _requests: int = 0
 var _handled: int = 0
 ## Longer lived than the time handler's short overlap window: one accent per
@@ -54,6 +57,9 @@ var _handled: int = 0
 var _impact_accents: Dictionary = {}
 
 func _ready() -> void:
+	add_to_group("feedback_directors")
+	lance_attraction_presenter = LanceAttractionPresenter.new()
+	add_child(lance_attraction_presenter)
 	damage_number_handler = DAMAGE_NUMBER_HANDLER.new()
 	add_child(damage_number_handler)
 	target_handler = FeedbackTargetHandler.new()
@@ -105,6 +111,9 @@ func request(feedback: FeedbackRequest, channels: Dictionary = {}) -> bool:
 	return acted
 
 func bind_world(world: Node3D) -> void:
+	_presentation_world = world
+	if lance_attraction_presenter != null:
+		lance_attraction_presenter.bind(lance_attraction_presenter.provider, world)
 	if damage_number_handler != null:
 		damage_number_handler.bind(world)
 	if vfx_handler != null:
@@ -116,10 +125,16 @@ func bind_camera(rig: CameraRig) -> void:
 
 func set_accessibility(reduced_motion: bool, flash_strength: float) -> void:
 	_reduced_motion = reduced_motion
+	_flash_strength = clampf(flash_strength, 0.0, 1.0) if is_finite(flash_strength) else 0.0
+	if lance_attraction_presenter != null:
+		lance_attraction_presenter.set_accessibility(reduced_motion, flash_strength)
 	if damage_number_handler != null:
 		damage_number_handler.set_accessibility(reduced_motion, flash_strength)
 	if target_handler != null:
 		target_handler.set_accessibility(reduced_motion, flash_strength)
+	if is_inside_tree():
+		for enemy in get_tree().get_nodes_in_group("enemy_combatants"):
+			_apply_bridge_motion(enemy)
 	for link in _enemy_links.values():
 		_apply_bridge_motion(link[&"enemy"])
 	if camera_handler != null:
@@ -173,6 +188,10 @@ func bind_hit_adapter(adapter: Node) -> void:
 
 ## Starts attack-phase cues (swing trails and swing sounds) for this player.
 func bind_player(player: Node) -> void:
+	var player_controller: Variant = player.get(&"combat_controller") if player != null else null
+	var provider: Node = player_controller.weapon_ability_host if player_controller != null and is_instance_valid(player_controller) else null
+	if lance_attraction_presenter != null:
+		lance_attraction_presenter.bind(provider, _presentation_world)
 	if attack_observer == null or attack_catalog == null:
 		return
 	var controller: Variant = player.get(&"combat_controller") if player != null else null
@@ -197,6 +216,8 @@ func bind_run(run: Node) -> void:
 			_run.connect(&"run_ended", _on_run_ended)
 
 func clear_level() -> void:
+	if lance_attraction_presenter != null:
+		lance_attraction_presenter.clear()
 	_generation += 1
 	if damage_number_handler != null:
 		damage_number_handler.clear_level()
@@ -213,6 +234,8 @@ func clear_level() -> void:
 		time_handler.clear()
 
 func _exit_tree() -> void:
+	if lance_attraction_presenter != null:
+		lance_attraction_presenter.clear()
 	if damage_number_handler != null:
 		damage_number_handler.clear_level()
 	_unbind_combat()
@@ -418,6 +441,10 @@ func _on_style_changed(_rating: float, rank_index: int, _normalized: float) -> v
 	_last_rank = rank_index
 
 func _on_phase_cue(cue: StringName, variant: StringName, phase: StringName, attack_key: String, _anchor: StringName, potency: float) -> void:
+	if phase == &"trail" and variant == &"rocket_lance/stoke" and attack_observer != null and is_instance_valid(attack_observer.controller):
+		var controller := attack_observer.controller
+		if controller.combo.current_node != null and controller.combo.current_node.id == &"Stoke" and lance_attraction_presenter != null:
+			lance_attraction_presenter.pulse(StringName(attack_key))
 	var trail_key := StringName("%s:trail" % attack_key)
 	if phase == &"end":
 		if vfx_handler != null:
@@ -502,6 +529,12 @@ func _apply_bridge_motion(enemy: Variant) -> void:
 	var bridge := (enemy as Node).get_node_or_null("AnimationBridge")
 	if bridge != null and &"reduced_motion" in bridge:
 		bridge.set(&"reduced_motion", _reduced_motion)
+	var health_display := (enemy as Node).get_node_or_null("HealthDisplay")
+	if health_display != null and health_display.has_method("set_weakening_accessibility"):
+		health_display.call("set_weakening_accessibility", _reduced_motion, _flash_strength)
+
+func apply_status_accessibility(enemy: Node) -> void:
+	_apply_bridge_motion(enemy)
 
 func _on_enemy_despawned(enemy: Node) -> void:
 	if enemy == null:
@@ -538,7 +571,12 @@ func _unlink_enemies() -> void:
 # --- Run lifetime ------------------------------------------------------------
 
 func _on_level_started(_depth: int, _context: Object) -> void:
+	# RunBootstrap keeps its player/ability host across level activation. Clear
+	# the previous level's effects, then restore that live presentation source.
+	var lance_provider: Node = lance_attraction_presenter.provider if lance_attraction_presenter != null else null
 	clear_level()
+	if lance_attraction_presenter != null and is_instance_valid(lance_provider) and not lance_provider.is_queued_for_deletion():
+		lance_attraction_presenter.bind(lance_provider, _presentation_world)
 
 func _on_run_ended(_summary: Dictionary) -> void:
 	clear_level()

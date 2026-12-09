@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Presentation/enemy_weakening_indicator.gd" id="1_5f8lf"]
+
+[node name="EnemyWeakeningIndicator" type="Node3D" unique_id=985934239]
+script = ExtResource("1_5f8lf")
