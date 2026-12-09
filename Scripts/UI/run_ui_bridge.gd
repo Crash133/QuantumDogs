@@ -6,6 +6,7 @@ signal reward_offered(offer: Dictionary)
 signal transition_failed(error: String)
 signal run_ended(summary: Dictionary)
 signal level_transition_committed(result: Resource, context: StageContext)
+signal tutorial_generation_started
 
 const BOOTSTRAP_SCENE := "res://Scenes/Integration/RunBootstrap.tscn"
 const OPTIONS_STORE_SCRIPT = preload("res://Scripts/UI/options_store.gd")
@@ -19,6 +20,19 @@ var last_flow_error := ""
 var last_mode: StringName = &"Normal"
 var _seed := 0
 var _startup_resources: Array[Resource] = []
+var _crowd_testing_enabled := false
+var _reset_requested := false
+
+func set_crowd_testing_enabled(value: bool) -> void:
+	_crowd_testing_enabled = value
+	if is_instance_valid(controller):
+		controller.crowd_testing_enabled = value
+
+func can_skip_tutorial() -> bool:
+	if prepare_menu() != OK:
+		return false
+	var profile := profile_store.load_profile(catalog)
+	return profile_store.last_error == OK and profile.tutorial_completed
 
 ## Keep the loaded resources alive so constructors and subsequent runs reuse
 ## the same weapon clips and enemy scenes from Godot's cache.
@@ -48,32 +62,40 @@ func prepare_run_resources() -> bool:
 	return true
 
 func continue_available() -> bool:
+	if _reset_requested or _reset_marker_exists():
+		return false
 	if controller != null and controller.service.run != null and controller.service.run.ended:
 		return false
 	return checkpoint_store.has_valid_checkpoint(catalog)
 
 func prepare_menu() -> Error:
 	last_flow_error = ""
+	if _reset_requested or _reset_marker_exists():
+		return _finish_crowd_reset()
 	profile_store.last_error = OK
 	var error := checkpoint_store.reconcile_profile(profile_store, catalog)
 	if error != OK:
 		last_flow_error = "Could not reconcile the active run: " + error_string(error)
 	return error
 
-func start_new_run(mode: StringName) -> bool:
+func start_new_run(mode: StringName, starter_id: StringName = &"", skip_tutorial: bool = false) -> bool:
+	if is_instance_valid(controller):
+		return false
 	last_mode = mode
 	var reconcile_error := prepare_menu()
 	if reconcile_error != OK:
+		if _reset_requested or _reset_marker_exists():
+			return false
 		# Confirmed New Game may replace an invalid checkpoint, but it cannot
 		# proceed when profile persistence itself failed.
-		if profile_store.last_error != OK and FileAccess.file_exists(profile_store.path): return false
+		if profile_store.last_error != OK: return false
 		if not checkpoint_store.has_checkpoint(): return false
 	if not _ensure_controller(): return false
 	controller.profile_store = profile_store
 	controller.checkpoint_store = checkpoint_store
 	controller.catalog = catalog
 	controller.profile_store.last_error = OK
-	var ok := controller.start_new_run(mode, _seed if _seed != 0 else randi())
+	var ok := controller.start_new_run(mode, _seed if _seed != 0 else randi(), starter_id, skip_tutorial)
 	last_flow_error = controller.last_flow_error
 	if ok:
 		_seed = randi()
@@ -83,6 +105,8 @@ func start_new_run(mode: StringName) -> bool:
 	return ok
 
 func continue_run() -> bool:
+	if is_instance_valid(controller):
+		return false
 	if prepare_menu() != OK: return false
 	if not continue_available():
 		last_flow_error = "No valid active-run checkpoint is available."
@@ -98,14 +122,64 @@ func continue_run() -> bool:
 	return ok
 
 func leave_run() -> Error:
+	if is_instance_valid(controller):
+		controller.stop_attempt()
 	var error := prepare_menu()
 	if error != OK: return error
 	_discard_run()
 	return OK
 
+func give_up() -> Error:
+	if _crowd_testing_enabled or _reset_requested or _reset_marker_exists():
+		_reset_requested = true
+		return _finish_crowd_reset()
+	return leave_run()
+
+func _reset_marker_path() -> String:
+	return ProjectSettings.globalize_path(checkpoint_store.path + ".reset_pending")
+
+func _reset_marker_exists() -> bool:
+	return FileAccess.file_exists(_reset_marker_path()) or DirAccess.dir_exists_absolute(_reset_marker_path())
+
+func _finish_crowd_reset() -> Error:
+	_reset_requested = true
+	_discard_run()
+	_seed = 0
+	last_mode = &"Normal"
+	var marker := _reset_marker_path()
+	if DirAccess.dir_exists_absolute(marker):
+		return _reset_failed(ERR_FILE_BAD_PATH)
+	if not FileAccess.file_exists(marker):
+		var payload := ConfigFile.new()
+		payload.set_value("reset", "pending", true)
+		var marker_error := payload.save(marker + ".tmp")
+		if marker_error == OK:
+			marker_error = DirAccess.rename_absolute(marker + ".tmp", marker)
+		if marker_error != OK:
+			return _reset_failed(marker_error)
+	var error := checkpoint_store.clear_all()
+	if error == OK:
+		error = profile_store.clear_all()
+	if error == OK and FileAccess.file_exists(marker + ".tmp"):
+		error = DirAccess.remove_absolute(marker + ".tmp")
+	if error == OK:
+		error = DirAccess.remove_absolute(marker)
+	if error != OK:
+		return _reset_failed(error)
+	_reset_requested = false
+	last_flow_error = ""
+	return OK
+
+func _reset_failed(error: Error) -> Error:
+	last_flow_error = "Could not clear the tester's progress: " + error_string(error)
+	return error
+
 ## A refused start must not leave its world (camera, falling player) behind the menu.
 func _discard_run() -> void:
+	if is_instance_valid(controller):
+		controller.stop_attempt()
 	if is_instance_valid(bootstrap):
+		bootstrap.process_mode = Node.PROCESS_MODE_DISABLED
 		bootstrap.queue_free()
 	bootstrap = null
 	controller = null
@@ -116,7 +190,8 @@ func attach_controller(run_controller: RunController) -> void:
 	controller.level_started.connect(func(depth: int, context: StageContext) -> void: level_started.emit(depth, context))
 	controller.reward_offered.connect(func(offer: Dictionary) -> void: reward_offered.emit(offer))
 	controller.transition_failed.connect(_on_transition_failed)
-	controller.run_ended.connect(func(summary: Dictionary) -> void: run_ended.emit(summary))
+	controller.run_ended.connect(_on_controller_run_ended)
+	controller.tutorial_generation_started.connect(func() -> void: tutorial_generation_started.emit())
 	controller.level_transition_committed.connect(func(result: Resource, context: StageContext) -> void: level_transition_committed.emit(result, context))
 
 func retry_stage_clear() -> void:
@@ -146,6 +221,7 @@ func _ensure_controller() -> bool:
 	controller.profile_store = profile_store
 	controller.checkpoint_store = checkpoint_store
 	controller.catalog = catalog
+	controller.crowd_testing_enabled = _crowd_testing_enabled
 	_apply_run_options()
 	attach_controller(controller)
 	return true
@@ -160,4 +236,19 @@ func _apply_run_options() -> void:
 
 func _on_transition_failed(error: String) -> void:
 	last_flow_error = error
+	if (
+		is_instance_valid(controller) and controller.context == null
+		and controller.coordinator.current_offer.is_empty()
+		and (controller.service.run == null or controller.service.run.phase != RunProgressionState.Phase.TUTORIAL_2)
+	):
+		_discard_run()
 	transition_failed.emit(error)
+
+func _on_controller_run_ended(summary: Dictionary) -> void:
+	if _crowd_testing_enabled or _reset_requested or _reset_marker_exists():
+		var reset_error := _finish_crowd_reset()
+		if reset_error != OK:
+			summary["checkpoint_error"] = last_flow_error
+	else:
+		_discard_run()
+	run_ended.emit(summary)

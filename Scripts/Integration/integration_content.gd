@@ -14,14 +14,14 @@ const PROFILES_BY_BAND := {
 	&"Hard": ["square_funnel", "coliseum", "column_corridor"],
 }
 ## Horde sizes per band, never above 100. Levels 1-2 (Easy) are 50-80, then Normal
-## 90-100 with 5% elites and Hard 100 with 15% elites; a band never grows with depth.
+## 90-100; a band never grows with depth. Arcade elite counts are assigned by the catalog.
 ## RunController.active_enemy_cap keeps ~20 alive at once.
 const TOTALS_BY_BAND := {
 	&"Easy": [50, 65, 80],
 	&"Medium": [90, 95, 100],
 	&"Hard": [100],
 }
-const ELITE_SHARE_BY_BAND := {&"Easy": 0.0, &"Medium": 0.05, &"Hard": 0.15}
+const LEGACY_ELITE_SHARE_BY_BAND := {&"Easy": 0.0, &"Medium": 0.05, &"Hard": 0.15}
 const DRONE_SHARE := 0.2
 
 static func make_profile(band: StringName) -> ArenaProfile:
@@ -34,20 +34,27 @@ static func make_catalog() -> ProgressionCatalog:
 	var catalog := (load(BASE_CATALOG) as ProgressionCatalog).duplicate(true) as ProgressionCatalog
 	var profiles := {}
 	var encounters := {}
+	var ordinary_encounters: Array[EncounterDefinition] = []
 	for mode in ProgressionCatalog.MODES:
 		for band in ProgressionCatalog.BANDS:
 			var key := String(mode) + "/" + String(band)
 			profiles[key] = make_profile(band)
-			encounters[key] = TOTALS_BY_BAND[band].map(func(total: int) -> EncounterDefinition: return make_encounter(band, total))
+			var pool: Array[EncounterDefinition] = []
+			for total: int in TOTALS_BY_BAND[band]:
+				var encounter := make_encounter(band, total)
+				pool.append(encounter)
+				ordinary_encounters.append(encounter)
+			encounters[key] = pool
 	catalog.arena_profiles = profiles
 	catalog.encounters = encounters
+	catalog.arcade_elite_curve_encounters = ordinary_encounters
 	catalog.checkpoint_compatibility_id = &"integration-content-v2"
 	return catalog
 
 static func make_encounter(band: StringName, total: int = 0) -> EncounterDefinition:
 	if total <= 0:
 		total = TOTALS_BY_BAND[band][0]
-	var elites := roundi(total * ELITE_SHARE_BY_BAND[band])
+	var elites := roundi(total * LEGACY_ELITE_SHARE_BY_BAND[band])
 	var drones := roundi(total * DRONE_SHARE)
 	var encounter := EncounterDefinition.new()
 	for pair in [[&"common", total - elites - drones], [&"drone", drones], [&"elite", elites]]:

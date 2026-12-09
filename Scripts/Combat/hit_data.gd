@@ -23,6 +23,8 @@ var reaction_outcome: StringName = &"none"
 var reaction_direction: Vector3 = Vector3.ZERO
 var source: Object
 var weapon_id: StringName
+## Admitted melee input that created the attack, empty for non-melee hits.
+var melee_action: StringName = &""
 # Presentation-only: copied from HitSpec / the attacking hitbox by HitResolver.
 var feedback_cue_id: StringName = &"routine_hit"
 var feedback_burst_id: StringName

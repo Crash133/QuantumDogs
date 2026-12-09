@@ -258,6 +258,7 @@ func _configure_spec(hitbox: HitboxProxy, spec: HitSpec) -> void:
 	hitbox.hit_spec = spec
 	hitbox.feedback_burst_id = burst_id(combatant, controller.combo.attack_serial)
 	hitbox.weapon_id = controller.combo.weapon.id
+	hitbox.melee_action = controller.combo.admitted_input
 	var profile: HitboxProfile = controller.combo.weapon.hitbox_profiles.get(spec.profile)
 	if profile != null:
 		var native := profile.to_native()

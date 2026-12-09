@@ -17,6 +17,18 @@ var _cinematic_ready := false
 var _completion_received := false
 var _cleared_depth := -1
 
+func present_second_weapon(offer: Dictionary) -> void:
+	current_offer = offer.duplicate(true)
+	state = State.REWARD
+
+func wait_for_arcade_start() -> void:
+	current_offer["selection_complete"] = true
+	state = State.WAITING_FOR_ARENA
+
+func finish_arcade_start() -> void:
+	current_offer.clear()
+	state = State.IDLE
+
 ## Cinematic consumer contract: play_downed(), completed signal.
 ## Generator consumer contract: request_arena_generation(context, request_id).
 func begin_stage_clear(context: StageContext, runtime_adapter, cinematic: Node) -> void:
@@ -81,4 +93,11 @@ func _try_transition() -> void:
 func cancel() -> void:
 	state = State.FAILED
 	request_id = -1
+	current_offer.clear()
+	if arena_result != null:
+		var detached_root: Variant = arena_result.get("root")
+		if is_instance_valid(detached_root) and not detached_root.is_inside_tree():
+			detached_root.queue_free()
+	arena_result = null
+	next_context = null
 	transition_failed.emit("Run ended")

@@ -33,6 +33,12 @@ var quit_application: Callable = Callable()
 var _pause_opening := false
 var _reduce_motion := false
 var _loading_from_reward := false
+var _tutorial_loading := false
+var _choice_view: FirstEncounterChoiceView
+var _selected_starter_id: StringName = &""
+var _skip_tutorial := false
+var _submission_locked := false
+var _submission_token := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -59,6 +65,14 @@ func _ready() -> void:
 	_screen_nodes[&"difficulty"] = _ui_root.get_node("NewGamePanel") as Control
 	_screen_nodes[&"overwrite"] = _ui_root.get_node("ConfirmPanel") as Control
 	_screen_nodes[&"defeat"] = _ui_root.get_node("DefeatSummary") as Control
+	_choice_view = FirstEncounterChoiceView.new()
+	_choice_view.name = "FirstEncounterChoiceView"
+	_ui_root.add_child(_choice_view)
+	_screen_nodes[&"starter"] = _choice_view
+	_screen_nodes[&"skip"] = _choice_view
+	_choice_view.starter_chosen.connect(_on_starter_chosen)
+	_choice_view.skip_choice.connect(_on_skip_choice)
+	_choice_view.back_requested.connect(_on_choice_back)
 	var loading_layer := CanvasLayer.new()
 	loading_layer.layer = 100
 	add_child(loading_layer)
@@ -110,7 +124,7 @@ func open_pause() -> void:
 	_pause_opening = false
 
 func close_pause() -> void:
-	if current_screen != &"pause": return
+	if current_screen != &"pause" or _tutorial_loading: return
 	get_tree().paused = false
 	resume_requested.emit()
 	go_back()
@@ -138,7 +152,7 @@ func _input(event: InputEvent) -> void:
 			pass
 		elif current_screen == &"defeat":
 			_return_to_menu()
-		elif current_screen in [&"difficulty", &"overwrite", &"options"]:
+		elif current_screen in [&"difficulty", &"overwrite", &"starter", &"skip", &"options"]:
 			go_back()
 		return
 	if not cancel_pressed: return
@@ -156,7 +170,7 @@ func _input(event: InputEvent) -> void:
 	else:
 		go_back()
 		return
-	if current_screen in [&"menu", &"difficulty", &"overwrite", &"options", &"pause", &"reward", &"defeat"] and event.is_action_pressed(&"ui_cancel") and not _is_echo(event):
+	if current_screen in [&"menu", &"difficulty", &"overwrite", &"starter", &"skip", &"options", &"pause", &"reward", &"defeat"] and event.is_action_pressed(&"ui_cancel") and not _is_echo(event):
 		get_viewport().set_input_as_handled()
 		if current_screen == &"pause":
 			close_pause()
@@ -195,6 +209,9 @@ func _open_menu_from_prompt() -> void:
 
 func _set_screen(screen: StringName, focus: Control = null) -> void:
 	if current_screen == &"loading" and screen != &"loading":
+		if screen != &"combat_hud" and _submission_locked:
+			_submission_token += 1
+			_submission_locked = false
 		(_screen_nodes[&"loading"] as ColorRect).dismiss(_reduce_motion)
 	for node in _screen_nodes.values():
 		if node == _screen_nodes.get(&"loading"): continue # dismiss() hides it after the fade.
@@ -203,8 +220,14 @@ func _set_screen(screen: StringName, focus: Control = null) -> void:
 	if target == null:
 		current_screen = screen
 		return
+	if screen == &"starter":
+		_choice_view.show_starter()
+	elif screen == &"skip":
+		_choice_view.show_skip(true)
 	target.show()
 	current_screen = screen
+	if screen == &"combat_hud" and is_instance_valid(_combat_hud_presenter):
+		_combat_hud_presenter.refresh_binding_prompts()
 	# In combat the mouse is captured so moving it orbits the camera; every menu frees it.
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if screen == &"combat_hud" else Input.MOUSE_MODE_VISIBLE
 	_configure_focus_order(target)
@@ -240,18 +263,25 @@ func _configure_focus_order(screen: Control) -> void:
 
 func set_run_bridge(bridge: Node) -> void:
 	if is_instance_valid(_run_bridge):
-		for signal_name in [&"level_started", &"reward_offered", &"transition_failed", &"run_ended", &"level_transition_committed"]:
+		for signal_name in [&"level_started", &"reward_offered", &"transition_failed", &"run_ended", &"level_transition_committed", &"tutorial_generation_started"]:
 			var callback := Callable(self, "_on_bridge_" + String(signal_name))
-			if _run_bridge.is_connected(signal_name, callback): _run_bridge.disconnect(signal_name, callback)
+			if _run_bridge.has_signal(signal_name) and _run_bridge.is_connected(signal_name, callback):
+				_run_bridge.disconnect(signal_name, callback)
 			if _run_bridge.get_parent() == self: _run_bridge.queue_free()
 	_run_bridge = bridge
 	if _run_bridge == null: return
 	if _run_bridge.get_parent() == null: add_child(_run_bridge)
-	for signal_name in [&"level_started", &"reward_offered", &"transition_failed", &"run_ended", &"level_transition_committed"]:
+	for signal_name in [&"level_started", &"reward_offered", &"transition_failed", &"run_ended", &"level_transition_committed", &"tutorial_generation_started"]:
 		var callback := Callable(self, "_on_bridge_" + String(signal_name))
 		if _run_bridge.has_signal(signal_name) and not _run_bridge.is_connected(signal_name, callback):
 			_run_bridge.connect(signal_name, callback)
+	_sync_crowd_testing_option()
 	_refresh_continue()
+
+func _sync_crowd_testing_option() -> void:
+	if _run_bridge == null or _options_controller == null: return
+	if _run_bridge.has_method("set_crowd_testing_enabled"):
+		_run_bridge.call("set_crowd_testing_enabled", _options_controller.is_crowd_testing_enabled())
 
 func _set_default_quit() -> void:
 	quit_application = func() -> void: get_tree().quit()
@@ -273,19 +303,47 @@ func _wire_flow_screens() -> void:
 	if return_menu != null: return_menu.pressed.connect(_return_to_menu)
 
 func _choose_mode(mode: StringName) -> void:
+	if current_screen != &"difficulty" or _submission_locked: return
 	_selected_mode = mode
 	if _run_bridge != null and _run_bridge.has_method("continue_available") and _run_bridge.continue_available():
 		show_screen(&"overwrite")
 	else:
-		_start_selected_run()
+		_show_starter_choice()
 
 func _confirm_new_game() -> void:
-	_start_selected_run()
+	if current_screen != &"overwrite" or _submission_locked: return
+	_show_starter_choice()
+
+func _show_starter_choice() -> void:
+	_selected_starter_id = &""
+	_skip_tutorial = false
+	show_screen(&"starter")
+
+func _on_starter_chosen(starter_id: StringName) -> void:
+	if current_screen != &"starter" or _submission_locked: return
+	if starter_id not in [&"saber", &"mantis_blades"]: return
+	_selected_starter_id = starter_id
+	var eligible := _run_bridge != null and _run_bridge.has_method("can_skip_tutorial") and bool(_run_bridge.call("can_skip_tutorial"))
+	if eligible:
+		show_screen(&"skip")
+	else:
+		_begin_run(&"new_game")
+
+func _on_skip_choice(skip_tutorial: bool) -> void:
+	if current_screen != &"skip" or _submission_locked: return
+	_skip_tutorial = skip_tutorial and _run_bridge != null and _run_bridge.has_method("can_skip_tutorial") and bool(_run_bridge.call("can_skip_tutorial"))
+	_begin_run(&"new_game")
+
+func _on_choice_back() -> void:
+	if _submission_locked or current_screen not in [&"starter", &"skip"]: return
+	go_back()
 
 func _start_selected_run() -> void:
 	_begin_run(&"new_game")
 
 func _request_continue() -> void:
+	_selected_starter_id = &""
+	_skip_tutorial = false
 	_begin_run(&"continue")
 
 func _show_loading(from_reward: bool) -> void:
@@ -298,45 +356,67 @@ func _on_reward_waiting() -> void:
 		_show_loading(true)
 
 func _begin_run(action: StringName) -> void:
-	if current_screen == &"loading": return
+	if _submission_locked or current_screen == &"loading": return
+	_submission_locked = true
+	_submission_token += 1
+	var token := _submission_token
 	_last_requested_action = action
 	if _run_bridge == null:
+		_submission_locked = false
 		_set_status("Run services are unavailable.")
 		return
 	_history.clear()
 	_show_loading(false)
 	# Let the viewport present the overlay before synchronous bootstrap work.
 	await get_tree().process_frame
+	if token != _submission_token or current_screen != &"loading": return
 	await get_tree().process_frame
+	if token != _submission_token or current_screen != &"loading": return
 	if _run_bridge.has_method("prepare_run_resources"):
 		if not await _run_bridge.prepare_run_resources():
+			if token != _submission_token or current_screen != &"loading": return
+			_submission_locked = false
 			_on_bridge_transition_failed(_bridge_error("Could not load the arena."))
 			return
+	if token != _submission_token or current_screen != &"loading": return
 	var started: bool
 	if action == &"new_game":
-		started = _run_bridge.start_new_run(_selected_mode)
+		started = bool(_run_bridge.call("start_new_run", _selected_mode, _selected_starter_id, _skip_tutorial))
 	else:
 		started = _run_bridge.continue_run()
+	if token != _submission_token: return
 	if not started and current_screen == &"loading":
+		_submission_locked = false
 		_on_bridge_transition_failed(_bridge_error("Could not load the arena."))
 
 func handle_run_ended(summary: Dictionary) -> void:
+	_unbind_run_hud()
+	_set_tutorial_loading(false)
 	var depth := find_child("DepthLabel", true, false) as Label
 	var points := find_child("StylePointsLabel", true, false) as Label
 	if depth != null: depth.text = "DEPTH REACHED: %s" % str(summary.get("depth", 0))
 	if points != null: points.text = "STYLE POINTS EARNED: %s" % str(summary.get("style_points_earned", 0.0))
-	_refresh_continue()
+	_clear_pause_error()
 	get_tree().paused = false
+	_set_title_visible(true)
 	_history.clear()
-	show_screen(&"defeat")
+	_last_requested_action = &""
+	_refresh_continue()
+	show_screen(&"menu")
+	var reset_error := String(summary.get("checkpoint_error", ""))
+	_set_status(reset_error if not reset_error.is_empty() else "RUN ENDED · DEPTH %s" % str(summary.get("depth", 0)))
 
 func _return_to_menu() -> void:
+	_unbind_run_hud()
 	if _run_bridge != null and _run_bridge.has_method("leave_run"):
 		var error: Error = _run_bridge.leave_run()
 		if error != OK:
 			_set_pause_error(_bridge_error("Could not leave the run."), _return_to_menu)
 			return
 	_clear_pause_error()
+	_set_tutorial_loading(false)
+	_submission_token += 1
+	_submission_locked = false
 	get_tree().paused = false
 	_set_title_visible(true)
 	_history.clear()
@@ -344,6 +424,7 @@ func _return_to_menu() -> void:
 	show_screen(&"menu")
 
 func _quit_game() -> void:
+	_unbind_run_hud()
 	if _run_bridge != null and _run_bridge.has_method("leave_run"):
 		var error: Error = _run_bridge.leave_run()
 		if error != OK:
@@ -387,6 +468,9 @@ func _set_title_visible(is_visible: bool) -> void:
 	if garage != null: garage.visible = is_visible
 
 func _on_bridge_level_started(_depth: int, _context: StageContext) -> void:
+	_set_tutorial_loading(false)
+	_submission_token += 1
+	_submission_locked = false
 	_set_title_visible(false)
 	if _combat_hud_presenter != null and _run_bridge != null:
 		for property in _run_bridge.get_property_list():
@@ -413,6 +497,12 @@ func _on_bridge_reward_offered(_offer: Dictionary) -> void:
 	if _offer.get("selection_complete", false): _on_reward_waiting()
 
 func _on_bridge_transition_failed(error: String) -> void:
+	if _tutorial_loading:
+		get_tree().paused = true
+		_set_pause_error(error, _retry_tutorial_generation)
+		if is_instance_valid(_pause_retry):
+			_pause_retry.grab_focus()
+		return
 	if current_screen == &"loading":
 		if _loading_from_reward:
 			_set_screen(&"reward")
@@ -426,7 +516,26 @@ func _on_bridge_transition_failed(error: String) -> void:
 		reward_screen.call("set_transition_error", error)
 	if current_screen == &"combat_hud": open_pause()
 
+func _on_bridge_tutorial_generation_started() -> void:
+	_set_tutorial_loading(true)
+	if current_screen != &"loading":
+		_show_loading(false)
+
+func _set_tutorial_loading(active: bool) -> void:
+	_tutorial_loading = active
+	if is_instance_valid(_pause):
+		var resume := _pause.find_child("ResumeButton", true, false) as Button
+		if resume != null:
+			resume.disabled = active
+
+func _retry_tutorial_generation() -> void:
+	_clear_pause_error()
+	get_tree().paused = false
+	_run_bridge.retry_stage_clear()
+
 func _on_bridge_run_ended(summary: Dictionary) -> void:
+	_submission_token += 1
+	_submission_locked = false
 	handle_run_ended(summary)
 
 func _on_bridge_level_transition_committed(_result: Resource, _context: StageContext) -> void:
@@ -445,6 +554,7 @@ func _on_gamepad_disconnected(_device_id: int) -> void:
 func _on_options_changed(settings: Dictionary) -> void:
 	_reduce_motion = bool(settings.get("reduce_motion", false))
 	if _combat_hud_presenter != null: _combat_hud_presenter.reduce_motion = _reduce_motion
+	_sync_crowd_testing_option()
 
 func _build_main_menu_actions() -> void:
 	var column := _menu.get_node_or_null("PanelContainer/MarginContainer/VBoxContainer") as VBoxContainer
@@ -486,6 +596,17 @@ func _wire_pause_actions() -> void:
 	var menu := _pause.find_child("QuitToMenuButton", true, false) as Button
 	var quit := _pause.find_child("QuitGameButton", true, false) as Button
 	var column := _pause.find_child("VBoxContainer", true, false) as VBoxContainer
+	var give_up := _pause.find_child("GiveUpButton", true, false) as Button
+	if give_up == null and column != null:
+		give_up = Button.new()
+		give_up.name = "GiveUpButton"
+		give_up.text = "Give up"
+		give_up.focus_mode = Control.FOCUS_ALL
+		give_up.custom_minimum_size = Vector2(0.0, 52.0)
+		var menu_index := column.get_children().find(menu)
+		column.add_child(give_up)
+		column.move_child(give_up, menu_index + 1)
+	if give_up != null: give_up.pressed.connect(_give_up)
 	if column != null:
 		_pause_status = column.get_node("PauseStatus") as Label
 		_pause_retry = column.get_node("PauseRetryButton") as Button
@@ -494,6 +615,32 @@ func _wire_pause_actions() -> void:
 	if options != null: options.pressed.connect(_open_options.bind(options))
 	if menu != null: menu.pressed.connect(func(): quit_to_menu_requested.emit(); _return_to_menu())
 	if quit != null: quit.pressed.connect(_quit_game)
+
+func _give_up() -> void:
+	if current_screen != &"pause" or _submission_locked or _run_bridge == null or not _run_bridge.has_method("give_up"): return
+	_submission_locked = true
+	_unbind_run_hud()
+	var error: Error = _run_bridge.call("give_up")
+	if error != OK:
+		_submission_locked = false
+		_set_pause_error(_bridge_error("Could not give up this run."), _give_up)
+		return
+	_clear_pause_error()
+	_set_tutorial_loading(false)
+	_submission_token += 1
+	_submission_locked = false
+	get_tree().paused = false
+	quit_to_menu_requested.emit()
+	_set_title_visible(true)
+	_history.clear()
+	_refresh_continue()
+	show_screen(&"menu")
+
+func _unbind_run_hud() -> void:
+	if is_instance_valid(_combat_hud_presenter):
+		_combat_hud_presenter.unbind()
+	if is_instance_valid(_options_controller):
+		_options_controller.set_combat_controller(null)
 
 func _set_pause_error(message: String, retry_action: Callable) -> void:
 	if _pause_status != null: _pause_status.text = message; _pause_status.show()

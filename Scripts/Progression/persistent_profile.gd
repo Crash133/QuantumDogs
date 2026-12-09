@@ -3,6 +3,7 @@ extends Resource
 
 var style_points: float = 0.0
 var stat_levels: Dictionary = {}
+var tutorial_completed: bool = false
 
 func credit_style_points(amount: float) -> bool:
 	if not is_finite(amount) or amount < 0 or not is_finite(style_points + amount): return false

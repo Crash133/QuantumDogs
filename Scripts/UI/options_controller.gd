@@ -20,10 +20,14 @@ var active_combat: CombatController
 var bindings_path := "user://input_bindings.cfg"
 var _timer: Timer
 var _device_tracker: DeviceTracker
+var _crowd_testing_forced := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	settings = store.load_settings()
+	_crowd_testing_forced = crowd_testing_forced(OS.get_cmdline_user_args())
+	if _crowd_testing_forced:
+		settings.crowd_testing = true
 	rebinder.ensure_actions()
 	rebinder.load_bindings()
 	rebinder.duplicate_binding_found.connect(_on_duplicate_binding_found)
@@ -35,6 +39,7 @@ func attach_panel(options_panel: Control, tracker: DeviceTracker = null) -> void
 	if _device_tracker != null and not _device_tracker.device_changed.is_connected(_on_device_changed):
 		_device_tracker.device_changed.connect(_on_device_changed)
 	if panel == null: return
+	_ensure_crowd_testing_control()
 	_bind_controls()
 	_refresh_controls()
 
@@ -106,6 +111,9 @@ func _bind_controls() -> void:
 	if battery != null: battery.toggled.connect(func(value: bool) -> void: settings.battery_drain_enabled = value; apply(settings))
 	var reduce := panel.find_child("ReduceMotionCheck", true, false) as CheckButton
 	if reduce != null: reduce.toggled.connect(func(value: bool) -> void: settings.reduce_motion = value; apply(settings))
+	var crowd_testing := panel.find_child("CrowdTestingCheck", true, false) as CheckButton
+	if crowd_testing != null and not _crowd_testing_forced:
+		crowd_testing.toggled.connect(func(value: bool) -> void: settings.crowd_testing = value; apply(settings))
 	var vsync := panel.find_child("VSyncCheck", true, false) as CheckButton
 	if vsync != null: vsync.toggled.connect(_on_display_control_changed.bind(&"vsync"))
 	var mode := panel.find_child("DisplayModeOption", true, false) as OptionButton
@@ -147,9 +155,31 @@ func _refresh_controls() -> void:
 	if battery != null: battery.set_pressed_no_signal(settings.battery_drain_enabled)
 	var reduce := panel.find_child("ReduceMotionCheck", true, false) as CheckButton
 	if reduce != null: reduce.set_pressed_no_signal(settings.reduce_motion)
+	var crowd_testing := panel.find_child("CrowdTestingCheck", true, false) as CheckButton
+	if crowd_testing != null:
+		crowd_testing.set_pressed_no_signal(is_crowd_testing_enabled())
+		crowd_testing.disabled = _crowd_testing_forced
 	for action in REBIND_ACTIONS:
 		var button := panel.find_child("Bind_" + String(action), true, false) as Button
 		if button != null: button.text = "%s  %s" % [ACTION_LABELS.get(action, String(action).to_upper().replace("_", " ")), _binding_text(action)]
+
+func _ensure_crowd_testing_control() -> void:
+	if panel.find_child("CrowdTestingCheck", true, false) != null: return
+	var settings_container := panel.find_child("Settings", true, false) as VBoxContainer
+	if settings_container == null: return
+	var checkbox := CheckButton.new()
+	checkbox.name = "CrowdTestingCheck"
+	checkbox.text = "Crowd testing"
+	var reduce := panel.find_child("ReduceMotionCheck", true, false)
+	settings_container.add_child(checkbox)
+	if reduce != null:
+		settings_container.move_child(checkbox, reduce.get_index() + 1)
+
+func is_crowd_testing_enabled() -> bool:
+	return _crowd_testing_forced or bool(settings.get("crowd_testing", false))
+
+static func crowd_testing_forced(user_args: PackedStringArray) -> bool:
+	return user_args.has("--crowd-testing")
 
 func _current_display_settings() -> Dictionary:
 	var mode := DisplayServer.window_get_mode()

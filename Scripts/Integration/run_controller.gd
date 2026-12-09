@@ -12,6 +12,16 @@ signal reward_offered(offer: Dictionary)
 signal transition_failed(error: String)
 signal run_ended(summary: Dictionary)
 signal level_transition_committed(result: Resource, context: StageContext)
+signal tutorial_objectives_changed(mask: int)
+signal tutorial_generation_started
+
+const TUTORIAL_ATTEMPT := preload("res://Scripts/Tutorial/first_encounter_attempt.gd")
+var _tutorial_attempt: Node
+var _tutorial_attempt_id: int = 0
+var _lesson_advance_pending: bool = false
+var _first_generation_pending: bool = false
+var _attempt_stopped: bool = false
+var crowd_testing_enabled: bool = false
 
 @export var enable_enemy_attacks: bool = true
 @export var active_enemy_cap: int = 20
@@ -118,8 +128,10 @@ func setup(world_node: Node3D, player_node: Player, style_node: Node, run_catalo
 	if events != null:
 		events.player_died.connect(_on_player_died)
 
-func start_new_run(mode: StringName, seed: int) -> bool:
-	var prepared := _prepare_new_game(mode, seed)
+func start_new_run(mode: StringName, seed: int, starter_id: StringName = &"", skip_tutorial: bool = false) -> bool:
+	if _first_generation_pending or (service.run != null and not service.run.ended and not _attempt_stopped):
+		return false
+	var prepared := _prepare_new_game(mode, seed, starter_id, skip_tutorial)
 	if not prepared.get("success", false): return false
 	_configure(prepared.profile, prepared.run, prepared.build)
 	return true
@@ -136,6 +148,8 @@ func prepare_menu_profile() -> Error:
 ## Continue restarts the checkpointed level with the full run build and only
 ## rolls Style Points back; permanent stat levels remain current.
 func continue_run() -> bool:
+	if _first_generation_pending or (service.run != null and not service.run.ended and not _attempt_stopped):
+		return false
 	if _checkpoint_invalidated_in_memory:
 		last_flow_error = "The active run has ended."
 		return false
@@ -155,8 +169,8 @@ func continue_run() -> bool:
 	_configure(profile, checkpoint.run, build_result.build)
 	return true
 
-func _prepare_new_game(mode: StringName, seed: int) -> Dictionary:
-	var run := RunProgressionState.begin_run(mode, seed, catalog)
+func _prepare_new_game(mode: StringName, seed: int, starter_id: StringName, skip_tutorial: bool) -> Dictionary:
+	var run := RunProgressionState.begin_run(mode, seed, catalog, starter_id, skip_tutorial)
 	if run == null:
 		last_flow_error = "The selected run mode or progression catalog is invalid."
 		return {"success": false}
@@ -164,20 +178,29 @@ func _prepare_new_game(mode: StringName, seed: int) -> Dictionary:
 	if reconcile_error != OK:
 		# A corrupt checkpoint can be replaced after the player confirms New Game.
 		# A profile load/save failure must keep the existing run and wallet intact.
-		if profile_store.last_error != OK and FileAccess.file_exists(profile_store.path):
+		if profile_store.last_error != OK:
 			return {"success": false}
 		if not checkpoint_store.has_checkpoint(): return {"success": false}
 	var profile := profile_store.load_profile(catalog)
 	if FileAccess.file_exists(profile_store.path) and profile_store.last_error != OK:
 		last_flow_error = "Could not load the player profile: " + error_string(profile_store.last_error)
 		return {"success": false}
+	if skip_tutorial and not profile.tutorial_completed:
+		last_flow_error = "Finish the tutorial before skipping it."
+		return {"success": false}
 	var build_result := _prepare_combat_build(profile, run)
 	if not build_result.get("ok", false):
 		last_flow_error = _combat_build_error(build_result)
 		return {"success": false}
-	var clear_error := checkpoint_store.clear()
-	if clear_error != OK:
-		last_flow_error = "Could not replace the active run: " + error_string(clear_error)
+	var checkpoint_error: Error
+	if run.phase == RunProgressionState.Phase.SECOND_WEAPON:
+		checkpoint_error = checkpoint_store.save_pending_second_weapon(run, profile)
+	elif run.is_tutorial():
+		checkpoint_error = checkpoint_store.save_next_level(run, run.make_next_stage_context(catalog), profile)
+	else:
+		checkpoint_error = checkpoint_store.clear()
+	if checkpoint_error != OK:
+		last_flow_error = "Could not replace the active run: " + error_string(checkpoint_error)
 		return {"success": false}
 	return {"success": true, "profile": profile, "run": run, "build": build_result.build}
 
@@ -198,14 +221,154 @@ func purchase_stat(stat_id: StringName) -> Dictionary:
 
 ## After transition_failed during stage clear: request the same prepared stage again.
 func retry_stage_clear() -> void:
+	if _attempt_stopped or _first_generation_pending or service.run == null or service.run.ended:
+		return
+	if coordinator.current_offer.get("kind") == &"second_weapon" and coordinator.current_offer.get("selection_complete", false):
+		_retry_committed_arcade_start()
+		return
+	if service.run.phase == RunProgressionState.Phase.SECOND_WEAPON:
+		_present_pending_second_weapon()
+		return
+	if service.run.is_tutorial():
+		if _lesson_is_complete():
+			_lesson_advance_pending = true
+		elif not _first_generation_pending and not is_instance_valid(arena):
+			_start_first_level()
+		return
+	if service.run.ascent_depth == 0:
+		_start_first_level()
+		return
 	coordinator.begin_stage_clear(service.run.make_next_stage_context(catalog), adapter, cinematic)
 
+func _retry_committed_arcade_start() -> void:
+	var checkpoint := checkpoint_store.load_checkpoint(catalog)
+	var committed := checkpoint.get("run") as RunProgressionState
+	if (
+		committed == null or committed.phase != RunProgressionState.Phase.ARCADE
+		or checkpoint.target_depth != 1 or committed.restored_encounter == null
+		or committed.run_seed != service.run.run_seed or committed.run_difficulty != service.run.run_difficulty
+		or committed.starter_id != service.run.starter_id or committed.acquired_melee_weapon_ids.size() != 2
+	):
+		last_flow_error = "Could not restore the committed Arcade level 1 checkpoint."
+		transition_failed.emit(last_flow_error)
+		return
+	# The checkpoint contains the granted build positioned before Arcade 1.
+	# Activation can fail after the in-memory run has already advanced to it.
+	committed.profile_stat_levels = service.profile.get_stat_levels()
+	service.run = committed
+	pending_combat_build = null
+	coordinator.wait_for_arcade_start()
+	_start_first_level()
+
 func _configure(profile: PersistentProfile, run: RunProgressionState, build: CombatRunBuild) -> void:
+	_attempt_stopped = false
+	_set_player_input(false)
+	if player != null:
+		player.set_physics_process(false)
 	service.configure(profile, run, catalog, profile_store)
+	service.checkpoint_store = checkpoint_store
+	if not service.reward_selected.is_connected(_on_second_weapon_selected):
+		service.reward_selected.connect(_on_second_weapon_selected)
 	pending_combat_build = build
 	style_points_earned = 0.0
 	bind_style()
+	if run.phase == RunProgressionState.Phase.SECOND_WEAPON:
+		_present_pending_second_weapon.call_deferred()
+	elif _lesson_is_complete():
+		_lesson_advance_pending = true
+	else:
+		_start_first_level()
+
+func get_tutorial_objectives() -> int:
+	return service.run.tutorial_objectives if service.run != null else 0
+
+func credit_tutorial_objective(attempt_id: int, objective: int) -> Error:
+	var run := service.run
+	if _attempt_stopped or run == null or run.ended or not is_instance_valid(_tutorial_attempt) or attempt_id != _tutorial_attempt_id:
+		return ERR_UNAVAILABLE
+	if not RunProgressionState.Objective.values().has(objective) or (run.lesson_mask() & objective) == 0:
+		return ERR_INVALID_PARAMETER
+	if (run.tutorial_objectives & objective) != 0:
+		return OK
+	var mask := run.tutorial_objectives | objective
+	var save_error := checkpoint_store.save_tutorial_objectives(run, mask)
+	if save_error != OK:
+		transition_failed.emit("Could not save tutorial progress: " + error_string(save_error))
+		return save_error
+	run.tutorial_objectives = mask
+	tutorial_objectives_changed.emit(mask)
+	if _lesson_is_complete():
+		_set_player_input(false)
+		_lesson_advance_pending = true
+		_dispose_tutorial_attempt.call_deferred()
+	return OK
+
+func _lesson_is_complete() -> bool:
+	var run := service.run
+	return run.is_tutorial() and (run.tutorial_objectives & run.lesson_mask()) == run.lesson_mask()
+
+func _advance_tutorial() -> void:
+	var combat := player.combat_controller if player != null else null
+	if combat != null and (combat.state != CombatController.State.IDLE or combat.combo.current_node != null):
+		return
+	_lesson_advance_pending = false
+	var run := service.run
+	var previous := run.phase
+	run.phase = RunProgressionState.Phase.TUTORIAL_2 if previous == RunProgressionState.Phase.TUTORIAL_1 else RunProgressionState.Phase.SECOND_WEAPON
+	var old_manifest := run.restored_encounter
+	run.restored_encounter = null
+	var save_error: Error
+	if run.phase == RunProgressionState.Phase.SECOND_WEAPON:
+		save_error = checkpoint_store.save_pending_second_weapon(run, service.profile)
+	else:
+		save_error = checkpoint_store.save_next_level(run, run.make_next_stage_context(catalog), service.profile)
+	if save_error != OK:
+		run.phase = previous
+		run.restored_encounter = old_manifest
+		if previous == RunProgressionState.Phase.TUTORIAL_1:
+			tutorial_generation_started.emit()
+		transition_failed.emit("Could not save the tutorial transition: " + error_string(save_error))
+		return
+	_dispose_tutorial_attempt()
+	_retire_arena()
+	if run.phase == RunProgressionState.Phase.SECOND_WEAPON:
+		_present_pending_second_weapon()
+	else:
+		_start_first_level()
+
+func _present_pending_second_weapon() -> void:
+	if _attempt_stopped or service.run == null or service.run.ended or service.run.phase != RunProgressionState.Phase.SECOND_WEAPON:
+		return
+	if service.run.has_tutorial_proof() and not service.profile.tutorial_completed:
+		service.profile.tutorial_completed = true
+		var error := profile_store.save_profile(service.profile)
+		if error != OK:
+			service.profile.tutorial_completed = false
+			transition_failed.emit("Could not save tutorial completion: " + error_string(error))
+			return
+	var offer := service.build_second_weapon_offer()
+	if not offer.is_empty():
+		coordinator.present_second_weapon(offer)
+		reward_offered.emit(offer)
+
+func _on_second_weapon_selected() -> void:
+	if _attempt_stopped or coordinator.current_offer.get("kind") != &"second_weapon":
+		return
+	coordinator.wait_for_arcade_start()
+	pending_combat_build = null
+	_start_arcade_after_offer.call_deferred()
+
+func _start_arcade_after_offer() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
 	_start_first_level()
+
+func _dispose_tutorial_attempt() -> void:
+	_tutorial_attempt_id += 1
+	if is_instance_valid(_tutorial_attempt):
+		_tutorial_attempt.call("dispose")
+		_tutorial_attempt.queue_free()
+	_tutorial_attempt = null
 
 ## Idempotent: the adapter replaces its own connection, so awards credit once.
 func bind_style() -> void:
@@ -220,38 +383,59 @@ func _on_style_award(award) -> void:
 		style_points_earned += float(award.amount)
 
 func _start_first_level() -> void:
+	if _attempt_stopped or _first_generation_pending:
+		return
 	# No arena exists yet: without this Lace falls through the void while it generates.
 	if player != null: player.set_physics_process(false)
 	var next := service.run.make_next_stage_context(catalog)
 	# Negative ids never collide with the coordinator's positive request ids.
 	_initial_request -= 1
-	generation.submit(adapter.make_arena_request_payload(next), _initial_request, _on_first_level_generated.bind(next, pending_combat_build))
+	_first_generation_pending = true
+	var request_id := _initial_request
+	if next.phase == RunProgressionState.Phase.TUTORIAL_2:
+		tutorial_generation_started.emit()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if _attempt_stopped or request_id != _initial_request:
+			return
+	generation.submit(adapter.make_arena_request_payload(next), request_id, _on_first_level_generated.bind(next, pending_combat_build))
 
 func _on_first_level_generated(request_id: int, result: ArenaGenerationResult, next: StageContext, build: CombatRunBuild) -> void:
-	if request_id != _initial_request or service.run.ended or not result.success or not is_instance_valid(result.root):
-		if is_instance_valid(result.root):
+	if request_id != _initial_request or not _first_generation_pending or _attempt_stopped or service.run == null or service.run.ended:
+		if result != null and is_instance_valid(result.root) and not result.root.is_inside_tree():
 			result.root.free()
-		transition_failed.emit(result.error if not result.success else "Stale first-level result")
 		return
-	_commit_and_activate_level(result, next, build)
+	_first_generation_pending = false
+	if result == null or not result.success or not is_instance_valid(result.root):
+		if result != null and is_instance_valid(result.root) and not result.root.is_inside_tree():
+			result.root.free()
+		if coordinator.current_offer.get("kind") == &"second_weapon":
+			coordinator.state = StageRewardCoordinator.State.FAILED
+		transition_failed.emit(result.error if result != null else "Arena generation failed")
+		return
+	if _commit_and_activate_level(result, next, build):
+		if coordinator.current_offer.get("kind") == &"second_weapon":
+			coordinator.finish_arcade_start()
+	elif coordinator.current_offer.get("kind") == &"second_weapon":
+		coordinator.state = StageRewardCoordinator.State.FAILED
 
 func _submit_generation(payload: Dictionary, request_id: int) -> void:
 	generation.submit(payload, request_id, _on_stage_generated)
 
 func _on_stage_generated(request_id: int, result: ArenaGenerationResult) -> void:
-	adapter.on_generation_completed(request_id, result)
+	if not _attempt_stopped:
+		adapter.on_generation_completed(request_id, result)
 	# The coordinator ignores stale/failed completions; their roots are ours to free.
-	if coordinator.arena_result != result and is_instance_valid(result.root) and not result.root.is_inside_tree():
+	if result != null and coordinator.arena_result != result and is_instance_valid(result.root) and not result.root.is_inside_tree():
 		result.root.free()
 
 ## Commit a level-start checkpoint before advancing run state or retiring the
 ## current arena. Reward selection remains in memory if this write fails.
 func _commit_and_activate_level(result: Resource, next: StageContext, candidate_build: CombatRunBuild = null) -> bool:
-	if result == null or result.get("success") != true or next == null or service.run == null or service.run.ended:
+	if result == null or result.get("success") != true or next == null or service.run == null or service.run.ended or _attempt_stopped:
 		transition_failed.emit("Prepared stage is no longer valid")
 		return false
-	var expected := service.run.make_next_stage_context(catalog)
-	if expected == null or next.run_seed != expected.run_seed or next.ascent_depth != expected.ascent_depth or next.mode != expected.mode or next.band != expected.band:
+	if not service.run.matches_next_stage(next):
 		transition_failed.emit("Prepared stage does not match the active run")
 		return false
 	if candidate_build == null:
@@ -313,9 +497,9 @@ func _preflight_level_activation(result: Resource, next: StageContext, build: Co
 		var catalog_profile = catalog.arena_profiles.get(catalog_key) if catalog != null else null
 		if not catalog_profile is ArenaProfile or not _same_arena_profile(catalog_profile, next.arena_profile):
 			errors.append("Prepared arena profile does not match the active progression catalog")
-		var catalog_encounter: Resource = catalog.get_encounter(next.mode, next.band, next.ascent_depth, next.run_seed) if catalog != null else null
-		if catalog_encounter == null or not _same_encounter_manifest(catalog_encounter, next.encounter):
-			errors.append("Prepared encounter manifest does not match the active progression catalog")
+		var expected := service.run.make_next_stage_context(catalog)
+		if expected == null or expected.encounter == null or not _same_encounter_manifest(expected.encounter, next.encounter):
+			errors.append("Prepared encounter manifest does not match the run snapshot")
 	var player_starts := 0
 	for marker in result.root.find_children("PlayerStart", "", true, false):
 		if marker is Node3D: player_starts += 1
@@ -383,6 +567,8 @@ func _same_arena_profile(first: ArenaProfile, second: ArenaProfile) -> bool:
 
 ## Presentation consumer: run state and checkpoint have already committed.
 func _activate_level(result: Resource, next: StageContext, build: CombatRunBuild, difficulty_parameters: Dictionary) -> bool:
+	if service.run.is_tutorial():
+		build.tuning.battery_drain_enabled = false
 	var apply_error := player.combat_controller.apply_run_build(build)
 	if apply_error != OK:
 		last_flow_error = "Unexpected Combat build rejection after activation commit; Continue can restore the saved level: " + error_string(apply_error)
@@ -421,6 +607,11 @@ func _activate_level(result: Resource, next: StageContext, build: CombatRunBuild
 		context = null
 		transition_failed.emit(last_flow_error)
 		return false
+	if service.run.is_tutorial():
+		_tutorial_attempt = TUTORIAL_ATTEMPT.new()
+		_tutorial_attempt_id += 1
+		add_child(_tutorial_attempt)
+		_tutorial_attempt.call("setup", self, player, director, context, _tutorial_attempt_id)
 	level_started.emit(context.ascent_depth, context)
 	pending_combat_build = null
 	return true
@@ -477,6 +668,8 @@ func cheat_unlock_weapon(weapon_id: StringName) -> String:
 	return "unlocked"
 
 func _on_stage_cleared() -> void:
+	if _attempt_stopped or service.run == null or service.run.phase != RunProgressionState.Phase.ARCADE:
+		return
 	_set_player_input(false)
 	coordinator.begin_stage_clear(service.run.make_next_stage_context(catalog), adapter, cinematic)
 
@@ -486,13 +679,34 @@ func _on_enemy_spawned(enemy: Enemy) -> void:
 	enemy.enemy_attacks_enabled = enable_enemy_attacks
 
 func _on_player_died() -> void:
-	if service.run != null and not service.run.ended:
+	if not _attempt_stopped and service.run != null and not service.run.ended:
 		service.on_player_dead(0)
 
+func stop_attempt() -> void:
+	if _attempt_stopped:
+		return
+	_attempt_stopped = true
+	_initial_request -= 1
+	_first_generation_pending = false
+	_lesson_advance_pending = false
+	_set_player_input(false)
+	service.stop_writes()
+	if coordinator != null:
+		coordinator.cancel()
+	if is_instance_valid(cinematic):
+		cinematic.set_physics_process(false)
+	if is_instance_valid(player):
+		player.set_physics_process(false)
+		if is_instance_valid(player.combat_controller):
+			player.combat_controller.set_physics_process(false)
+	_dispose_tutorial_attempt()
+	if director != null:
+		_retire_arena()
+
 func _on_run_ended() -> void:
-	if director != null: director.cancel_encounter()
+	stop_attempt()
 	_checkpoint_invalidated_in_memory = true
-	var invalidate_error := checkpoint_store.invalidate_checkpoint()
+	var invalidate_error := OK if crowd_testing_enabled else checkpoint_store.invalidate_checkpoint()
 	var failure := ""
 	if invalidate_error != OK:
 		failure = "Could not invalidate the ended run checkpoint: " + error_string(invalidate_error)
@@ -509,7 +723,12 @@ func _physics_process(_delta: float) -> void:
 	ScriptCostProbe.stop(&"run.controller", _probe)
 
 func _physics_process_body(_delta: float) -> void:
-	if context == null or service.run == null or service.run.ended:
+	if _attempt_stopped or service.run == null or service.run.ended:
+		return
+	if _lesson_advance_pending:
+		_advance_tutorial()
+		return
+	if context == null:
 		return
 	_fall_tick += 1
 	if _fall_tick >= FALL_CHECK_TICKS: # A fall takes far longer than this to matter.
@@ -529,7 +748,12 @@ func _kill_fallen() -> void:
 		return
 	var limit := arena.global_position.y - fall_depth
 	# Enemies first: Lace's death ends the run and cancels the encounter.
-	for enemy in director.active_enemies():
+	var enemies := director.active_enemies()
+	if is_instance_valid(_tutorial_attempt):
+		for enemy: Enemy in _tutorial_attempt.call("active_targets"):
+			if not enemies.has(enemy):
+				enemies.append(enemy)
+	for enemy in enemies:
 		if is_instance_valid(enemy) and enemy.is_alive() and enemy.global_position.y < limit:
 			var health: Node = enemy.get_node("HealthComponent")
 			health.reduce_health(health.get_health())

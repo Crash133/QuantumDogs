@@ -161,7 +161,7 @@ func _physics_process_body(delta: float) -> void:
 			continue
 		var context := snapshot_contact(hitbox, hurtbox, contact)
 		var attack_basis: Basis = context.hitbox_transform.basis if context.has_hitbox_transform else hitbox.global_basis
-		resolver.resolve_contact(hitbox.hit_spec, float(contact.potency), hitbox.owner_combatant, hurtbox.combatant, null, hitbox.weapon_id, attack_basis, hitbox.feedback_burst_id, context)
+		resolver.resolve_contact(hitbox.hit_spec, float(contact.potency), hitbox.owner_combatant, hurtbox.combatant, null, hitbox.weapon_id, attack_basis, hitbox.feedback_burst_id, context, hitbox.melee_action)
 	contact_step_finished.emit(native_usec, Time.get_ticks_usec() - callback_started, contacts.size())
 
 ## Capture the submitted native geometry before resolver defense can unregister

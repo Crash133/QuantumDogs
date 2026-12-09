@@ -7,6 +7,7 @@ var style_system: Node
 var run_controller: RunController
 var device_tracker: DeviceTracker
 var _style_hud: StyleHud
+var _tutorial_label: Label
 ## Blinking warning glyph appears at or below this Battery ratio.
 var low_battery_ratio: float = 0.25
 var reduce_motion: bool = false
@@ -48,34 +49,40 @@ func bind(player_node: Player, style: Node, run: RunController, tracker: DeviceT
 		if not events.enemy_killed.is_connected(_on_enemy_killed): events.enemy_killed.connect(_on_enemy_killed)
 	if run_controller != null and not run_controller.level_started.is_connected(_on_level_started):
 		run_controller.level_started.connect(_on_level_started)
+	_connect_tutorial_updates(run_controller)
 	reset_combat_log()
 	if device_tracker != null:
 		device_tracker.device_changed.connect(_on_device_changed)
 	update_all()
+	_refresh_tutorial_hud()
 
 func unbind() -> void:
-	if style_system != null and _style_hud != null:
+	if is_instance_valid(style_system) and is_instance_valid(_style_hud):
 		for signal_name in [&"style_changed", &"action_tally_changed", &"style_points_awarded", &"damage_penalty_applied"]:
 			var callback := Callable(_style_hud, "_on_" + String(signal_name))
 			if style_system.is_connected(signal_name, callback): style_system.disconnect(signal_name, callback)
-	if player != null and player.combat_controller != null:
+	if is_instance_valid(player) and is_instance_valid(player.combat_controller):
 		var combat := player.combat_controller
 		if combat.battery.value_changed.is_connected(_on_battery_changed): combat.battery.value_changed.disconnect(_on_battery_changed)
 		if combat.heat.value_changed.is_connected(_on_heat_changed): combat.heat.value_changed.disconnect(_on_heat_changed)
 		if combat.revolver.ammo_changed.is_connected(_on_ammo_changed): combat.revolver.ammo_changed.disconnect(_on_ammo_changed)
 		if combat.loadout_changed.is_connected(_on_loadout_changed): combat.loadout_changed.disconnect(_on_loadout_changed)
-	var events := get_node_or_null("/root/CombatEvents")
+	var events := get_node_or_null("/root/CombatEvents") if is_inside_tree() else null
 	if events != null and events.has_signal("weapon_switched") and events.weapon_switched.is_connected(_on_weapon_switched):
 		events.weapon_switched.disconnect(_on_weapon_switched)
 	if events != null:
 		if events.hit_landed.is_connected(_on_hit_landed): events.hit_landed.disconnect(_on_hit_landed)
 		if events.enemy_killed.is_connected(_on_enemy_killed): events.enemy_killed.disconnect(_on_enemy_killed)
-	if run_controller != null and run_controller.level_started.is_connected(_on_level_started):
-		run_controller.level_started.disconnect(_on_level_started)
-	if device_tracker != null and device_tracker.device_changed.is_connected(_on_device_changed): device_tracker.device_changed.disconnect(_on_device_changed)
+	if is_instance_valid(run_controller):
+		if run_controller.level_started.is_connected(_on_level_started):
+			run_controller.level_started.disconnect(_on_level_started)
+		_disconnect_tutorial_updates(run_controller)
+	if is_instance_valid(device_tracker) and device_tracker.device_changed.is_connected(_on_device_changed):
+		device_tracker.device_changed.disconnect(_on_device_changed)
 	player = null
 	style_system = null
 	run_controller = null
+	device_tracker = null
 
 func _process(_delta: float) -> void:
 	var _probe := ScriptCostProbe.start()
@@ -101,6 +108,7 @@ func update_all() -> void:
 	_update_weapon_slots()
 	_update_target()
 	_update_encounter()
+	_refresh_tutorial_hud()
 	_on_device_changed(device_tracker.current_device if device_tracker != null else DeviceTracker.Device.KEYBOARD_MOUSE)
 
 func _on_battery_changed(value: float, maximum: float) -> void:
@@ -131,6 +139,7 @@ func _on_enemy_killed(_target: Object, hit: HitData) -> void:
 
 func _on_level_started(_depth: int, _context: StageContext) -> void:
 	reset_combat_log()
+	_refresh_tutorial_hud()
 
 func reset_combat_log() -> void:
 	hits = 0
@@ -252,7 +261,12 @@ func _update_encounter() -> void:
 	var stage: StageContext = run_controller.context
 	var level := str(stage.ascent_depth) if stage != null else "--"
 	var difficulty := String(stage.mode).to_upper() if stage != null else "--"
-	_set_text("EncounterLabel", "LEVEL %s  |  DIFFICULTY %s  |  ENCOUNTER %d / %d" % [level, difficulty, run_controller.director.alive_count, run_controller.director.manifest_total])
+	var encounter_label := hud.find_child("EncounterLabel", true, false) as Label
+	if encounter_label != null:
+		if _tutorial_phase() == RunProgressionState.Phase.ARCADE:
+			encounter_label.text = "LEVEL %s  |  DIFFICULTY %s  |  ENCOUNTER %d / %d" % [level, difficulty, run_controller.director.alive_count, run_controller.director.manifest_total]
+		else:
+			encounter_label.text = "FIRST ENCOUNTER  |  LESSON %d" % (1 if _tutorial_phase() == RunProgressionState.Phase.TUTORIAL_1 else 2)
 
 func _on_device_changed(device: int) -> void:
 	if hud == null: return
@@ -261,6 +275,86 @@ func _on_device_changed(device: int) -> void:
 		for row in controls.get_children():
 			if row.has_method("refresh"):
 				row.refresh(device)
+	_refresh_tutorial_hud()
+
+func refresh_binding_prompts() -> void:
+	_on_device_changed(device_tracker.current_device if is_instance_valid(device_tracker) else DeviceTracker.Device.KEYBOARD_MOUSE)
+
+func _on_tutorial_objectives_changed(_mask: int) -> void:
+	_refresh_tutorial_hud()
+
+func _connect_tutorial_updates(run: RunController) -> void:
+	if run != null and run.has_signal("tutorial_objectives_changed") and not run.tutorial_objectives_changed.is_connected(_on_tutorial_objectives_changed):
+		run.tutorial_objectives_changed.connect(_on_tutorial_objectives_changed)
+
+func _disconnect_tutorial_updates(run: RunController) -> void:
+	if run != null and run.has_signal("tutorial_objectives_changed") and run.tutorial_objectives_changed.is_connected(_on_tutorial_objectives_changed):
+		run.tutorial_objectives_changed.disconnect(_on_tutorial_objectives_changed)
+
+func _tutorial_phase() -> int:
+	if not is_instance_valid(run_controller):
+		return RunProgressionState.Phase.ARCADE
+	if run_controller.service != null and run_controller.service.run != null:
+		return run_controller.service.run.phase
+	if run_controller.context != null:
+		return run_controller.context.phase
+	return RunProgressionState.Phase.ARCADE
+
+func _ensure_tutorial_label() -> Label:
+	if _tutorial_label != null and is_instance_valid(_tutorial_label):
+		return _tutorial_label
+	var column := hud.find_child("Column", true, false) as VBoxContainer if hud != null else null
+	if column == null:
+		return null
+	_tutorial_label = Label.new()
+	_tutorial_label.name = "TutorialObjectives"
+	_tutorial_label.add_theme_font_size_override("font_size", 11)
+	_tutorial_label.add_theme_color_override("font_color", Color(0.85, 0.93, 1.0))
+	_tutorial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tutorial_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(_tutorial_label)
+	var encounter := column.find_child("EncounterPanel", false, false)
+	if encounter != null:
+		column.move_child(_tutorial_label, encounter.get_index() + 1)
+	return _tutorial_label
+
+func _refresh_tutorial_hud() -> void:
+	if hud == null:
+		return
+	var label := _ensure_tutorial_label()
+	if label == null:
+		return
+	var phase := _tutorial_phase()
+	label.visible = phase == RunProgressionState.Phase.TUTORIAL_1 or phase == RunProgressionState.Phase.TUTORIAL_2
+	if not label.visible:
+		return
+	var mask := run_controller.get_tutorial_objectives() if run_controller != null else 0
+	var device := device_tracker.current_device if device_tracker != null else DeviceTracker.Device.KEYBOARD_MOUSE
+	label.text = "REQUIRED ACTIONS — complete in any order\n" + "\n".join(format_tutorial_objectives(phase, mask, device))
+
+static func format_tutorial_objectives(phase: int, mask: int, device: DeviceTracker.Device) -> Array[String]:
+	var rows: Array[String] = []
+	var objectives: Array[Dictionary]
+	if phase == RunProgressionState.Phase.TUTORIAL_1:
+		objectives = [
+			{"bit": RunProgressionState.Objective.LIGHT, "action": &"light", "name": "LIGHT ATTACK", "condition": "land a light hit"},
+			{"bit": RunProgressionState.Objective.HEAVY, "action": &"heavy", "name": "HEAVY ATTACK", "condition": "land a heavy hit"},
+			{"bit": RunProgressionState.Objective.DODGE, "action": &"dash", "name": "DODGE", "condition": "dodge during an enemy wind-up"}
+		]
+	elif phase == RunProgressionState.Phase.TUTORIAL_2:
+		objectives = [
+			{"bit": RunProgressionState.Objective.REVOLVER, "action": &"shoot", "name": "SHOOT REVOLVER", "condition": "hit an enemy"},
+			{"bit": RunProgressionState.Objective.EXECUTION, "action": &"execute", "name": "EXECUTE", "condition": "approach a knocked-down enemy and execute"}
+		]
+	else:
+		return rows
+	for objective: Dictionary in objectives:
+		if (mask & int(objective.bit)) != 0:
+			rows.append("✓ %s — complete" % objective.name)
+		else:
+			var glyph := PromptGlyphs.get_glyph(objective.action, device)
+			rows.append("%s  %s — %s" % [glyph, objective.name, objective.condition])
+	return rows
 
 func _label(path: String) -> Label:
 	return hud.get_node_or_null(path) as Label

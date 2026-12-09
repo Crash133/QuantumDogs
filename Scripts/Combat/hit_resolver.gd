@@ -10,7 +10,7 @@ var _warned_reaction_kinds: Dictionary = {}
 
 # Stale Object references must reach this validation boundary. Object-typed
 # parameters reject freed instances before GDScript can drop/log the contact.
-func resolve_contact(spec: HitSpec, potency: float, source: Variant, target: Variant, battery: BatteryMeter = null, weapon_id: StringName = &"", attack_basis: Variant = null, feedback_burst_id: StringName = &"", contact_context: HitContactContext = null) -> HitData:
+func resolve_contact(spec: HitSpec, potency: float, source: Variant, target: Variant, battery: BatteryMeter = null, weapon_id: StringName = &"", attack_basis: Variant = null, feedback_burst_id: StringName = &"", contact_context: HitContactContext = null, melee_action: StringName = &"") -> HitData:
 	if spec == null or typeof(target) != TYPE_OBJECT or not is_instance_valid(target) or not target.has_method("take_hit"):
 		push_warning("Dropped combat contact without a resolvable Combatant")
 		return null
@@ -37,6 +37,7 @@ func resolve_contact(spec: HitSpec, potency: float, source: Variant, target: Var
 	hit.effect = spec.effect
 	hit.source = source
 	hit.weapon_id = weapon_id
+	hit.melee_action = melee_action
 	hit.potency = potency
 	hit.feedback_cue_id = spec.feedback_cue_id
 	hit.feedback_burst_id = feedback_burst_id

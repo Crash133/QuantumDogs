@@ -11,6 +11,8 @@ var current_node: ComboNode
 var node_tick: int = 0
 var depth: int = 0
 var attack_serial: int = 0
+## Input from the edge admitted for the current attack serial.
+var admitted_input: StringName = &""
 var _entry_tick_pending: bool = false
 var _transition_consumed_this_tick: bool = false
 var _pending_edge_id: StringName = &""
@@ -156,6 +158,7 @@ func _start_node(node_id: StringName, airborne: bool, edge: ComboEdge) -> bool:
 	node_tick = 0
 	depth = 1 if previous == null else depth + 1
 	attack_serial += 1
+	admitted_input = edge.input if edge != null else &""
 	_entry_tick_pending = true
 	_transition_consumed_this_tick = true
 	_clear_pending()

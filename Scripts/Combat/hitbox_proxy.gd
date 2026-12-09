@@ -4,6 +4,8 @@ extends Node3D
 @export var manager_path: NodePath
 var hitbox_id: int = -1
 var weapon_id: StringName
+## Admitted ComboEdge input captured for this proxy's attack lifetime.
+var melee_action: StringName = &""
 ## Identifies one attacker's one move (attacker id + attack serial); Game Feel dedupes on it.
 var feedback_burst_id: StringName
 @export_flags_3d_physics var collision_mask: int = 1

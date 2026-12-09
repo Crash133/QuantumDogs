@@ -15,6 +15,12 @@ const STATS = [&"damage", &"heat_damage_multiplier", &"battery_drain_reduction",
 ## Keys are Mode/Band, values are arrays of owner-authored encounter Resources.
 @export var encounters: Dictionary = {}
 @export var arena_profiles: Dictionary = {}
+## Ordinary encounter definitions whose elite counts are authored by the arcade curve.
+## Unmarked definitions are special/authored rosters and pass through unchanged.
+@export var arcade_elite_curve_encounters: Array[EncounterDefinition] = []
+@export_range(0.0, 1.0, 0.01) var arcade_elite_initial_chance: float = 0.03
+@export_range(0.0, 1.0, 0.01) var arcade_elite_chance_per_level: float = 0.01
+@export_range(0.0, 1.0, 0.01) var arcade_elite_max_chance: float = 0.20
 @export var weapon_upgrades: Array[WeaponUpgradeDefinition] = []
 ## PROPOSED, not approved balance/design: offer fewer cards and skip empty deck.
 @export var allow_exhausted_deck_fallback: bool = true
@@ -96,3 +102,49 @@ func get_encounter(mode: StringName, band: StringName, depth: int, run_seed: int
 	var rng := RandomNumberGenerator.new()
 	rng.seed = run_seed + depth
 	return pool[rng.randi_range(0, pool.size() - 1)].duplicate(true)
+
+func get_arcade_elite_chance(arcade_depth: int) -> float:
+	if arcade_depth <= 0:
+		return 0.0
+	return clampf(arcade_elite_initial_chance + float(arcade_depth - 1) * arcade_elite_chance_per_level, 0.0, arcade_elite_max_chance)
+
+func get_arcade_encounter(mode: StringName, band: StringName, arcade_depth: int, run_seed: int) -> Resource:
+	var key := String(mode) + "/" + String(band)
+	var pool: Array = encounters.get(key, [])
+	if pool.is_empty():
+		return null
+	var rng := RandomNumberGenerator.new()
+	rng.seed = run_seed + arcade_depth
+	var source: Resource = pool[rng.randi_range(0, pool.size() - 1)]
+	var result := source.duplicate(true) as EncounterDefinition
+	if result == null or not arcade_elite_curve_encounters.has(source):
+		return result
+	var chance := get_arcade_elite_chance(arcade_depth)
+	var curved_entries: Array[EncounterEntry] = []
+	for entry in result.entries:
+		if entry == null:
+			curved_entries.append(entry)
+			continue
+		if entry.enemy_id not in [&"common", &"elite"]:
+			curved_entries.append(entry)
+			continue
+		# Normalize legacy baked elites into eligible units within their own tag
+		# group, then roll and emit rows with that same group intact.
+		var elite_count := 0
+		for unit_index in range(maxi(entry.count, 0)):
+			if rng.randf() < chance:
+				elite_count += 1
+		var common_count := entry.count - elite_count
+		if common_count > 0:
+			curved_entries.append(_make_encounter_entry(&"common", common_count, entry.spawn_tags))
+		if elite_count > 0:
+			curved_entries.append(_make_encounter_entry(&"elite", elite_count, entry.spawn_tags))
+	result.entries = curved_entries
+	return result
+
+func _make_encounter_entry(enemy_id: StringName, count: int, spawn_tags: Array[StringName]) -> EncounterEntry:
+	var entry := EncounterEntry.new()
+	entry.enemy_id = enemy_id
+	entry.count = count
+	entry.spawn_tags = spawn_tags.duplicate()
+	return entry

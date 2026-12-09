@@ -3,6 +3,7 @@ extends Node3D
 
 signal cue(cue_id: StringName)
 signal attack_started(attack_id: StringName)
+signal windup_started(attack_id: StringName)
 ## Emitted once when a windup or active attack is cancelled by a reaction or
 ## parry (presentation releases its warning). Not emitted for recovery resets.
 signal attack_interrupted
@@ -69,6 +70,7 @@ func request_attack() -> void:
 	state = &"windup"
 	ticks_left = definition.attack.windup_ticks
 	_show_telegraph()
+	windup_started.emit(definition.attack.attack_id)
 	cue.emit(definition.attack.telegraph_cue)
 
 func step_physics(delta: float) -> void:
