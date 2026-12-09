@@ -7,7 +7,7 @@ var style_system: Node
 var run_controller: RunController
 var device_tracker: DeviceTracker
 var _style_hud: StyleHud
-var _tutorial_label: Label
+var _tutorial_rows_ready := false
 ## Blinking warning glyph appears at or below this Battery ratio.
 var low_battery_ratio: float = 0.25
 var reduce_motion: bool = false
@@ -26,6 +26,7 @@ func attach_hud(root: Control) -> void:
 	hud = root
 	# The HUD scene already holds the Style feedback; never stack a second copy.
 	_style_hud = hud.find_child("StyleRank", true, false) as StyleHud
+	_ensure_tutorial_rows()
 
 func bind(player_node: Player, style: Node, run: RunController, tracker: DeviceTracker) -> void:
 	unbind()
@@ -300,38 +301,64 @@ func _tutorial_phase() -> int:
 		return run_controller.context.phase
 	return RunProgressionState.Phase.ARCADE
 
-func _ensure_tutorial_label() -> Label:
-	if _tutorial_label != null and is_instance_valid(_tutorial_label):
-		return _tutorial_label
-	var column := hud.find_child("Column", true, false) as VBoxContainer if hud != null else null
-	if column == null:
-		return null
-	_tutorial_label = Label.new()
-	_tutorial_label.name = "TutorialObjectives"
-	_tutorial_label.add_theme_font_size_override("font_size", 11)
-	_tutorial_label.add_theme_color_override("font_color", Color(0.85, 0.93, 1.0))
-	_tutorial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_tutorial_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(_tutorial_label)
-	var encounter := column.find_child("EncounterPanel", false, false)
-	if encounter != null:
-		column.move_child(_tutorial_label, encounter.get_index() + 1)
-	return _tutorial_label
+func _ensure_tutorial_rows() -> void:
+	if _tutorial_rows_ready or hud == null:
+		return
+	var controls := hud.get_node_or_null("RightColumn/WeaponStatus/WeaponColumn") as VBoxContainer
+	var template := hud.find_child("DashPrompt", true, false) as Control
+	if controls == null or template == null:
+		return
+	for row_info: Dictionary in [{"name": "ShootPrompt", "action": &"shoot", "caption": "Revolver"}, {"name": "ExecutePrompt", "action": &"execute", "caption": "Execution"}]:
+		var row := controls.get_node_or_null(row_info.name) as HBoxContainer
+		if row == null:
+			row = template.duplicate() as HBoxContainer
+			row.name = row_info.name
+			controls.add_child(row)
+		row.set("action", row_info.action)
+		(row.get_node("Action") as Label).text = row_info.caption
+		row.call("refresh", device_tracker.current_device if is_instance_valid(device_tracker) else DeviceTracker.Device.KEYBOARD_MOUSE)
+	_tutorial_rows_ready = true
 
 func _refresh_tutorial_hud() -> void:
 	if hud == null:
 		return
-	var label := _ensure_tutorial_label()
-	if label == null:
+	_ensure_tutorial_rows()
+	if not _tutorial_rows_ready:
 		return
-	var phase := _tutorial_phase()
-	label.visible = phase == RunProgressionState.Phase.TUTORIAL_1 or phase == RunProgressionState.Phase.TUTORIAL_2
-	if not label.visible:
-		return
+	var objectives := _tutorial_objective_map(_tutorial_phase())
 	var mask := run_controller.get_tutorial_objectives() if run_controller != null else 0
-	var device := device_tracker.current_device if device_tracker != null else DeviceTracker.Device.KEYBOARD_MOUSE
-	label.text = "REQUIRED ACTIONS — complete in any order\n" + "\n".join(format_tutorial_objectives(phase, mask, device))
+	var device := device_tracker.current_device if is_instance_valid(device_tracker) else DeviceTracker.Device.KEYBOARD_MOUSE
+	for row_name in ["DashPrompt", "LightPrompt", "HeavyPrompt", "ShootPrompt", "ExecutePrompt"]:
+		var row := hud.find_child(row_name, true, false) as HBoxContainer
+		if row == null:
+			continue
+		var action: StringName = row.get("action")
+		var objective: Dictionary = objectives.get(action, {})
+		var action_label := row.get_node("Action") as Label
+		if objective.is_empty():
+			action_label.text = {&"dash": "Dodge", &"light": "Light", &"heavy": "Heavy", &"shoot": "Revolver", &"execute": "Execution"}.get(action, String(action))
+			row.modulate = Color.WHITE
+			row.tooltip_text = PromptGlyphs.get_glyph(action, device) + " - " + action_label.text
+			continue
+		var complete := (mask & int(objective.bit)) != 0
+		var caption: String = objective.name
+		action_label.text = ("[x] " if complete else "") + caption
+		row.modulate = Color(0.45, 1.0, 0.65) if complete else Color.WHITE
+		row.tooltip_text = PromptGlyphs.get_glyph(action, device) + " - " + caption + (" - complete" if complete else " - " + String(objective.condition))
 
+static func _tutorial_objective_map(phase: int) -> Dictionary:
+	if phase == RunProgressionState.Phase.TUTORIAL_1:
+		return {
+			&"light": {"bit": RunProgressionState.Objective.LIGHT, "name": "Light", "condition": "land a light hit"},
+			&"heavy": {"bit": RunProgressionState.Objective.HEAVY, "name": "Heavy", "condition": "land a heavy hit"},
+			&"dash": {"bit": RunProgressionState.Objective.DODGE, "name": "Dodge", "condition": "dodge during an enemy wind-up"}
+		}
+	if phase == RunProgressionState.Phase.TUTORIAL_2:
+		return {
+			&"shoot": {"bit": RunProgressionState.Objective.REVOLVER, "name": "Revolver", "condition": "hit an enemy"},
+			&"execute": {"bit": RunProgressionState.Objective.EXECUTION, "name": "Execution", "condition": "approach a knocked-down enemy and execute"}
+		}
+	return {}
 static func format_tutorial_objectives(phase: int, mask: int, device: DeviceTracker.Device) -> Array[String]:
 	var rows: Array[String] = []
 	var objectives: Array[Dictionary]

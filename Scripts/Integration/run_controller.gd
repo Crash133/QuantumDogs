@@ -282,6 +282,43 @@ func _configure(profile: PersistentProfile, run: RunProgressionState, build: Com
 func get_tutorial_objectives() -> int:
 	return service.run.tutorial_objectives if service.run != null else 0
 
+func can_skip_active_tutorial() -> bool:
+	var run := service.run
+	if _attempt_stopped or _first_generation_pending or not is_instance_valid(arena) or run == null or run.ended or not run.is_tutorial():
+		return false
+	var stored_profile := profile_store.load_profile(catalog)
+	return profile_store.last_error == OK and stored_profile.tutorial_completed
+
+func skip_tutorial() -> Error:
+	last_flow_error = ""
+	if not can_skip_active_tutorial():
+		last_flow_error = "Tutorial skip is unavailable."
+		return ERR_UNAVAILABLE
+	var run := service.run
+	var old_phase := run.phase
+	var old_mask := run.tutorial_objectives
+	var old_manifest := run.restored_encounter
+	var old_completion := service.profile.tutorial_completed
+	run.phase = RunProgressionState.Phase.SECOND_WEAPON
+	run.tutorial_objectives = 0
+	run.restored_encounter = null
+	service.profile.tutorial_completed = true
+	var error := checkpoint_store.save_pending_second_weapon(run, service.profile)
+	if error != OK:
+		run.phase = old_phase
+		run.tutorial_objectives = old_mask
+		run.restored_encounter = old_manifest
+		service.profile.tutorial_completed = old_completion
+		last_flow_error = "Could not save the tutorial skip: " + error_string(error)
+		return error
+	_lesson_advance_pending = false
+	_set_player_input(false)
+	player.set_physics_process(false)
+	_dispose_tutorial_attempt()
+	_retire_arena()
+	_present_pending_second_weapon()
+	return OK
+
 func credit_tutorial_objective(attempt_id: int, objective: int) -> Error:
 	var run := service.run
 	if _attempt_stopped or run == null or run.ended or not is_instance_valid(_tutorial_attempt) or attempt_id != _tutorial_attempt_id:
@@ -361,6 +398,10 @@ func _on_second_weapon_selected() -> void:
 func _start_arcade_after_offer() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
+	# A tutorial skipped from Pause can still have a combat action settling.
+	var combat := player.combat_controller
+	while not _attempt_stopped and (combat.state != CombatController.State.IDLE or combat.combo.current_node != null):
+		await get_tree().physics_frame
 	_start_first_level()
 
 func _dispose_tutorial_attempt() -> void:

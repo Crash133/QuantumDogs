@@ -55,27 +55,13 @@ func _run() -> void:
 func _exercise_flow() -> void:
 	_open_starter()
 	front._on_starter_chosen(&"saber")
-	if not check(front.current_screen == &"skip", "eligible tester reaches the Skip screen"):
-		return
-	var escape := InputEventKey.new()
-	escape.keycode = KEY_ESCAPE
-	escape.pressed = true
-	front._input(escape)
-	check(_starter_visible(), "Escape restores the starter cards after Skip")
-	front._on_starter_chosen(&"saber")
-	var back := InputEventJoypadButton.new()
-	back.button_index = JOY_BUTTON_B
-	back.pressed = true
-	front._input(back)
-	check(_starter_visible(), "controller Back restores the starter cards after Skip")
-	front._on_starter_chosen(&"saber")
-	front._on_choice_back()
-	check(_starter_visible(), "onscreen Back restores the starter cards after Skip")
-	front._on_starter_chosen(&"saber")
-	front._on_skip_choice(false)
 	if not check(await _wait_until(_combat_is_ready), "first tester starts the Saber tutorial"):
 		return
 	var run := bridge.controller
+	front.open_pause()
+	var skip_button := front.find_child("SkipTutorialButton", true, false) as Button
+	check(skip_button != null and skip_button.is_visible_in_tree(), "returning tester can skip from Pause")
+	front.close_pause()
 	var generation := FailFirstGeneration.new()
 	generation.max_concurrent = run.generation.max_concurrent
 	run.generation.queue_free()
@@ -101,7 +87,8 @@ func _exercise_flow() -> void:
 	InputMap.action_add_event(&"shoot", rebound)
 	front.close_pause()
 	var presenter := front._combat_hud_presenter as CombatHudPresenter
-	check(presenter._tutorial_label.text.contains("K  SHOOT REVOLVER"), "resuming with the same device refreshes the revolver binding to K")
+	var shoot_prompt := presenter.hud.find_child("ShootPrompt", true, false) as Control
+	check(shoot_prompt != null and shoot_prompt.tooltip_text.begins_with("K - Revolver"), "resuming with the same device refreshes the revolver binding to K")
 	front.open_pause()
 	front._give_up()
 	await process_frame
@@ -114,6 +101,9 @@ func _exercise_flow() -> void:
 		return
 	check(presenter.run_controller == bridge.controller and bridge.controller.service.run.starter_id == &"mantis_blades", "existing HUD binds to the second tester's live controller")
 	check(bridge.controller.context.phase == RunProgressionState.Phase.TUTORIAL_1, "second tester starts at lesson one")
+	front.open_pause()
+	check(skip_button != null and not skip_button.is_visible_in_tree(), "fresh crowd tester cannot skip from Pause")
+	front.close_pause()
 	await _check_checkpoint_retry(bridge.controller)
 	front.open_pause()
 	front._give_up()
@@ -173,9 +163,6 @@ func _open_starter() -> void:
 	front.show_screen(&"menu")
 	front.show_screen(&"difficulty")
 	front._choose_mode(&"Normal")
-
-func _starter_visible() -> bool:
-	return front.current_screen == &"starter" and front._choice_view._starter_panel.is_visible_in_tree()
 
 func _combat_is_ready() -> bool:
 	return front.current_screen == &"combat_hud" and is_instance_valid(bridge.controller) and is_instance_valid(bridge.controller.arena)

@@ -11,10 +11,11 @@ func _run() -> void:
 	await process_frame
 	var received: Array = []
 	view.starter_chosen.connect(func(starter_id: StringName) -> void: received.append(starter_id))
-	view.skip_choice.connect(func(skip: bool) -> void: received.append(skip))
 	view.back_requested.connect(func() -> void: received.append(&"back"))
 	view.show_starter()
 	var starter := view.get_node("StarterPanel") as RewardScreen
+	assert((starter.get_node("Shade") as ColorRect).color == Color.BLACK)
+	assert(view.find_child("SkipTutorialButton", true, false) == null)
 	var panel := starter.find_child("ProgressionRewardPanel", true, false) as ProgressionRewardPanel
 	assert(starter.controller == null)
 	assert(starter.view_model._service == null and starter.view_model._controller == null)
@@ -44,15 +45,6 @@ func _run() -> void:
 	assert(received == [&"mantis_blades", &"saber"])
 	(starter.find_child("RewardPauseButton", true, false) as Button).pressed.emit()
 	assert(received.back() == &"back")
-	view.show_skip(false)
-	assert(not view.find_child("SkipPanel", true, false).get_parent().visible)
-	view.show_skip(true)
-	assert(view.find_child("SkipPanel", true, false).get_parent().visible)
-	starter.view_model.submit_selection([&"saber"])
-	(view.find_child("PlayTutorialButton", true, false) as Button).pressed.emit()
-	(view.find_child("SkipTutorialButton", true, false) as Button).pressed.emit()
-	(view.find_child("BackButton", true, false) as Button).pressed.emit()
-	assert(received == [&"mantis_blades", &"saber", &"back", false, true, &"back"])
 	view.queue_free()
 	saber = null
 	mantis = null

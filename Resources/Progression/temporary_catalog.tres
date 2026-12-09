@@ -41,73 +41,73 @@ resource_name = "TEMPORARY: owner-authored arena/encounter required"
 script = ExtResource("3")
 mode = &"Normal"
 band = &"Easy"
-base_parameters = {"difficulty_scale": 1.0}
-per_depth_delta = {"difficulty_scale": 0.1}
-max_parameters = {"difficulty_scale": 1000000.0}
+base_parameters = {"health_multiplier": 1.0}
+per_depth_delta = {"health_multiplier": 0.0}
+max_parameters = {"health_multiplier": 1.0}
 
 [sub_resource type="Resource" id="d1"]
 script = ExtResource("3")
 mode = &"Normal"
 band = &"Medium"
-base_parameters = {"difficulty_scale": 1.0}
-per_depth_delta = {"difficulty_scale": 0.1}
-max_parameters = {"difficulty_scale": 1000000.0}
+base_parameters = {"health_multiplier": 1.0}
+per_depth_delta = {"health_multiplier": 0.0}
+max_parameters = {"health_multiplier": 1.0}
 
 [sub_resource type="Resource" id="d2"]
 script = ExtResource("3")
 mode = &"Normal"
 band = &"Hard"
-base_parameters = {"difficulty_scale": 1.0}
-per_depth_delta = {"difficulty_scale": 0.1}
-max_parameters = {"difficulty_scale": 1000000.0}
+base_parameters = {"health_multiplier": 1.0}
+per_depth_delta = {"health_multiplier": 0.0}
+max_parameters = {"health_multiplier": 1.0}
 
 [sub_resource type="Resource" id="d3"]
 script = ExtResource("3")
 mode = &"Challenger"
 band = &"Easy"
-base_parameters = {"difficulty_scale": 1.0}
-per_depth_delta = {"difficulty_scale": 0.1}
-max_parameters = {"difficulty_scale": 1000000.0}
+base_parameters = {"health_multiplier": 1.0}
+per_depth_delta = {"health_multiplier": 0.0}
+max_parameters = {"health_multiplier": 1.0}
 
 [sub_resource type="Resource" id="d4"]
 script = ExtResource("3")
 mode = &"Challenger"
 band = &"Medium"
-base_parameters = {"difficulty_scale": 1.0}
-per_depth_delta = {"difficulty_scale": 0.1}
-max_parameters = {"difficulty_scale": 1000000.0}
+base_parameters = {"health_multiplier": 1.0}
+per_depth_delta = {"health_multiplier": 0.0}
+max_parameters = {"health_multiplier": 1.0}
 
 [sub_resource type="Resource" id="d5"]
 script = ExtResource("3")
 mode = &"Challenger"
 band = &"Hard"
-base_parameters = {"difficulty_scale": 1.0}
-per_depth_delta = {"difficulty_scale": 0.1}
-max_parameters = {"difficulty_scale": 1000000.0}
+base_parameters = {"health_multiplier": 1.0}
+per_depth_delta = {"health_multiplier": 0.0}
+max_parameters = {"health_multiplier": 1.0}
 
 [sub_resource type="Resource" id="d6"]
 script = ExtResource("3")
 mode = &"Chaos"
 band = &"Easy"
-base_parameters = {"difficulty_scale": 1.0}
-per_depth_delta = {"difficulty_scale": 0.1}
-max_parameters = {"difficulty_scale": 1000000.0}
+base_parameters = {"health_multiplier": 1.0}
+per_depth_delta = {"health_multiplier": 0.0}
+max_parameters = {"health_multiplier": 1.0}
 
 [sub_resource type="Resource" id="d7"]
 script = ExtResource("3")
 mode = &"Chaos"
 band = &"Medium"
-base_parameters = {"difficulty_scale": 1.0}
-per_depth_delta = {"difficulty_scale": 0.1}
-max_parameters = {"difficulty_scale": 1000000.0}
+base_parameters = {"health_multiplier": 1.0}
+per_depth_delta = {"health_multiplier": 0.0}
+max_parameters = {"health_multiplier": 1.0}
 
 [sub_resource type="Resource" id="d8"]
 script = ExtResource("3")
 mode = &"Chaos"
 band = &"Hard"
-base_parameters = {"difficulty_scale": 1.0}
-per_depth_delta = {"difficulty_scale": 0.1}
-max_parameters = {"difficulty_scale": 1000000.0}
+base_parameters = {"health_multiplier": 1.0}
+per_depth_delta = {"health_multiplier": 0.0}
+max_parameters = {"health_multiplier": 1.0}
 
 [resource]
 script = ExtResource("1")

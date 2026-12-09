@@ -8,6 +8,8 @@ class StubBridge:
 	signal run_ended(summary: Dictionary)
 	signal level_transition_committed(result: Resource, context: StageContext)
 	var skip_eligible := false
+	var skip_result: Error = OK
+	var skip_calls := 0
 	var checkpoint_available := false
 	var start_calls: Array[Dictionary] = []
 	var give_up_result: Error = OK
@@ -16,7 +18,13 @@ class StubBridge:
 	var give_up_calls := 0
 	var crowd_values: Array[bool] = []
 	func continue_available() -> bool: return checkpoint_available
-	func can_skip_tutorial() -> bool: return skip_eligible
+	func can_skip_active_tutorial() -> bool: return skip_eligible
+	func skip_tutorial() -> Error:
+		skip_calls += 1
+		if skip_result == OK:
+			skip_eligible = false
+			reward_offered.emit({"kind": &"second_weapon"})
+		return skip_result
 	func prepare_run_resources() -> bool: return true
 	func start_new_run(mode: StringName, starter_id: StringName = &"", skip_tutorial: bool = false) -> bool:
 		start_calls.append({"mode": mode, "starter_id": starter_id, "skip_tutorial": skip_tutorial})
@@ -72,6 +80,10 @@ func _run() -> void:
 	await process_frame
 	assert(bridge.start_calls.size() == 1)
 	assert(bridge.start_calls[0] == {"mode": &"Normal", "starter_id": &"saber", "skip_tutorial": false})
+	var skip_button := app.find_child("SkipTutorialButton", true, false) as Button
+	controller.open_pause()
+	assert(skip_button != null and not skip_button.is_visible_in_tree())
+	controller.close_pause()
 
 	bridge.checkpoint_available = false
 	bridge.skip_eligible = true
@@ -79,13 +91,21 @@ func _run() -> void:
 	controller._new_game_button.pressed.emit()
 	controller._choose_mode(&"Challenger")
 	controller._on_starter_chosen(&"mantis_blades")
-	assert(controller.current_screen == &"skip")
-	controller._on_skip_choice(true)
-	controller._on_skip_choice(false)
+	assert(controller.current_screen == &"loading")
 	await process_frame
 	await process_frame
 	assert(bridge.start_calls.size() == 2)
-	assert(bridge.start_calls[1] == {"mode": &"Challenger", "starter_id": &"mantis_blades", "skip_tutorial": true})
+	assert(bridge.start_calls[1] == {"mode": &"Challenger", "starter_id": &"mantis_blades", "skip_tutorial": false})
+	controller.open_pause()
+	assert(skip_button.is_visible_in_tree() and not skip_button.disabled)
+	bridge.skip_result = ERR_CANT_CREATE
+	skip_button.pressed.emit()
+	assert(paused and controller.current_screen == &"pause" and controller._pause_retry.is_visible_in_tree())
+	bridge.skip_result = OK
+	controller._pause_retry.pressed.emit()
+	assert(bridge.skip_calls == 2 and controller.current_screen == &"reward" and not paused)
+	controller.open_pause()
+	assert(not skip_button.is_visible_in_tree())
 
 	controller.current_screen = &"pause"
 	paused = true

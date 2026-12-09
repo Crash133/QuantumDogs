@@ -171,6 +171,7 @@ func _check_bridge_flow() -> void:
 		bridge.queue_free()
 		return
 	var run := bridge.controller
+	check(not bridge.can_skip_active_tutorial() and bridge.skip_tutorial() == ERR_UNAVAILABLE, "fresh tutorial rejects Skip")
 	check(not run.player.combat_controller.tuning.battery_drain_enabled, "tutorial turns off passive drain in the active build")
 	check(run.credit_tutorial_objective(-1, RunProgressionState.Objective.LIGHT) != OK, "stale attempt cannot persist credit")
 	check(run.credit_tutorial_objective(run._tutorial_attempt_id, RunProgressionState.LESSON_1_MASK) != OK, "combined objective credit is refused")
@@ -204,10 +205,20 @@ func _check_bridge_flow() -> void:
 	bridge.controller.player.combat_controller.battery.take_damage(10000.0)
 	check(bridge.controller == null and not bridge.continue_available() and bridge.can_skip_tutorial(), "ordinary death invalidates Continue and preserves profile eligibility")
 	await process_frame
-	if not bridge.start_new_run(&"Normal", &"mantis_blades", true) or not await _wait_until(func() -> bool: return not bridge.controller.coordinator.current_offer.is_empty()):
-		check(false, "eligible New Game skip goes directly to the same offer")
+	if not bridge.start_new_run(&"Normal", &"mantis_blades") or not await _wait_for_level(bridge, RunProgressionState.Phase.TUTORIAL_1):
+		check(false, "eligible New Game starts lesson one")
 		bridge.queue_free()
 		return
+	run = bridge.controller
+	var lesson := run.arena
+	check(run.credit_tutorial_objective(run._tutorial_attempt_id, RunProgressionState.Objective.LIGHT) == OK, "partial lesson credit saved")
+	var blocked := checkpoints.path + ".tmp"
+	check(DirAccess.make_dir_absolute(blocked) == OK and bridge.can_skip_active_tutorial(), "returning player can skip this lesson")
+	check(bridge.skip_tutorial() != OK and run.arena == lesson and run.get_tutorial_objectives() == RunProgressionState.Objective.LIGHT and run.coordinator.current_offer.is_empty(), "failed Skip preserves the live lesson")
+	DirAccess.remove_absolute(blocked)
+	check(bridge.skip_tutorial() == OK and run.arena == null and bridge.skip_tutorial() == ERR_UNAVAILABLE, "Skip retires the lesson exactly once")
+	var pending := checkpoints.load_checkpoint(catalog)
+	check(pending.reward_pending and pending.run.tutorial_objectives == 0 and pending.run.phase == RunProgressionState.Phase.SECOND_WEAPON, "Skip saves a pending second weapon with a zero mask")
 	check(bridge.controller.select_reward([&"saber"]), "skip route accepts the unchosen starter")
 	run = bridge.controller
 	var rejector := RejectFirstActivationDirector.new()

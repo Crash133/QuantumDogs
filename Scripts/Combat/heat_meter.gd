@@ -11,6 +11,7 @@ var value: float = 0.0
 var idle_ticks: int = 0
 var stagger_ticks_left: int = 0
 var stagger_duration: int = 150
+var stagger_enabled: bool = true
 var decay_enabled: bool = true
 var _tick_fraction: float = 0.0
 
@@ -69,7 +70,7 @@ func step(active: bool) -> void:
 		value_changed.emit(value, maximum)
 
 func start_stagger() -> void:
-	if stagger_ticks_left > 0:
+	if not stagger_enabled or stagger_ticks_left > 0:
 		return
 	stagger_ticks_left = maxi(1, stagger_duration)
 	staggered.emit(stagger_ticks_left)

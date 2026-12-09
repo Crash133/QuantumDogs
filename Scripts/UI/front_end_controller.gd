@@ -22,6 +22,7 @@ var _continue_reason: Label
 var _retry_button: Button
 var _pause_status: Label
 var _pause_retry: Button
+var _pause_skip: Button
 var _pause_retry_action: Callable = Callable()
 var _last_requested_action: StringName = &""
 var _run_bridge: Node
@@ -36,7 +37,6 @@ var _loading_from_reward := false
 var _tutorial_loading := false
 var _choice_view: FirstEncounterChoiceView
 var _selected_starter_id: StringName = &""
-var _skip_tutorial := false
 var _submission_locked := false
 var _submission_token := 0
 
@@ -69,9 +69,7 @@ func _ready() -> void:
 	_choice_view.name = "FirstEncounterChoiceView"
 	_ui_root.add_child(_choice_view)
 	_screen_nodes[&"starter"] = _choice_view
-	_screen_nodes[&"skip"] = _choice_view
 	_choice_view.starter_chosen.connect(_on_starter_chosen)
-	_choice_view.skip_choice.connect(_on_skip_choice)
 	_choice_view.back_requested.connect(_on_choice_back)
 	var loading_layer := CanvasLayer.new()
 	loading_layer.layer = 100
@@ -125,6 +123,8 @@ func open_pause() -> void:
 
 func close_pause() -> void:
 	if current_screen != &"pause" or _tutorial_loading: return
+	if _pause_retry_action == _skip_active_tutorial:
+		_clear_pause_error()
 	get_tree().paused = false
 	resume_requested.emit()
 	go_back()
@@ -152,7 +152,7 @@ func _input(event: InputEvent) -> void:
 			pass
 		elif current_screen == &"defeat":
 			_return_to_menu()
-		elif current_screen in [&"difficulty", &"overwrite", &"starter", &"skip", &"options"]:
+		elif current_screen in [&"difficulty", &"overwrite", &"starter", &"options"]:
 			go_back()
 		return
 	if not cancel_pressed: return
@@ -170,7 +170,7 @@ func _input(event: InputEvent) -> void:
 	else:
 		go_back()
 		return
-	if current_screen in [&"menu", &"difficulty", &"overwrite", &"starter", &"skip", &"options", &"pause", &"reward", &"defeat"] and event.is_action_pressed(&"ui_cancel") and not _is_echo(event):
+	if current_screen in [&"menu", &"difficulty", &"overwrite", &"starter", &"options", &"pause", &"reward", &"defeat"] and event.is_action_pressed(&"ui_cancel") and not _is_echo(event):
 		get_viewport().set_input_as_handled()
 		if current_screen == &"pause":
 			close_pause()
@@ -222,8 +222,8 @@ func _set_screen(screen: StringName, focus: Control = null) -> void:
 		return
 	if screen == &"starter":
 		_choice_view.show_starter()
-	elif screen == &"skip":
-		_choice_view.show_skip(true)
+	elif screen == &"pause" and _pause_skip != null:
+		_pause_skip.visible = not _tutorial_loading and _run_bridge != null and _run_bridge.has_method("can_skip_active_tutorial") and _run_bridge.can_skip_active_tutorial()
 	target.show()
 	current_screen = screen
 	if screen == &"combat_hud" and is_instance_valid(_combat_hud_presenter):
@@ -316,26 +316,16 @@ func _confirm_new_game() -> void:
 
 func _show_starter_choice() -> void:
 	_selected_starter_id = &""
-	_skip_tutorial = false
 	show_screen(&"starter")
 
 func _on_starter_chosen(starter_id: StringName) -> void:
 	if current_screen != &"starter" or _submission_locked: return
 	if starter_id not in [&"saber", &"mantis_blades"]: return
 	_selected_starter_id = starter_id
-	var eligible := _run_bridge != null and _run_bridge.has_method("can_skip_tutorial") and bool(_run_bridge.call("can_skip_tutorial"))
-	if eligible:
-		show_screen(&"skip")
-	else:
-		_begin_run(&"new_game")
-
-func _on_skip_choice(skip_tutorial: bool) -> void:
-	if current_screen != &"skip" or _submission_locked: return
-	_skip_tutorial = skip_tutorial and _run_bridge != null and _run_bridge.has_method("can_skip_tutorial") and bool(_run_bridge.call("can_skip_tutorial"))
 	_begin_run(&"new_game")
 
 func _on_choice_back() -> void:
-	if _submission_locked or current_screen not in [&"starter", &"skip"]: return
+	if _submission_locked or current_screen != &"starter": return
 	go_back()
 
 func _start_selected_run() -> void:
@@ -343,7 +333,6 @@ func _start_selected_run() -> void:
 
 func _request_continue() -> void:
 	_selected_starter_id = &""
-	_skip_tutorial = false
 	_begin_run(&"continue")
 
 func _show_loading(from_reward: bool) -> void:
@@ -381,7 +370,7 @@ func _begin_run(action: StringName) -> void:
 	if token != _submission_token or current_screen != &"loading": return
 	var started: bool
 	if action == &"new_game":
-		started = bool(_run_bridge.call("start_new_run", _selected_mode, _selected_starter_id, _skip_tutorial))
+		started = bool(_run_bridge.call("start_new_run", _selected_mode, _selected_starter_id))
 	else:
 		started = _run_bridge.continue_run()
 	if token != _submission_token: return
@@ -608,6 +597,15 @@ func _wire_pause_actions() -> void:
 		column.move_child(give_up, menu_index + 1)
 	if give_up != null: give_up.pressed.connect(_give_up)
 	if column != null:
+		_pause_skip = Button.new()
+		_pause_skip.name = "SkipTutorialButton"
+		_pause_skip.text = "Skip tutorial"
+		_pause_skip.custom_minimum_size = Vector2(0.0, 52.0)
+		_pause_skip.hide()
+		_pause_skip.pressed.connect(_skip_active_tutorial)
+		column.add_child(_pause_skip)
+		if resume != null:
+			column.move_child(_pause_skip, resume.get_index() + 1)
 		_pause_status = column.get_node("PauseStatus") as Label
 		_pause_retry = column.get_node("PauseRetryButton") as Button
 		_pause_retry.pressed.connect(_retry_pause_action)
@@ -615,6 +613,20 @@ func _wire_pause_actions() -> void:
 	if options != null: options.pressed.connect(_open_options.bind(options))
 	if menu != null: menu.pressed.connect(func(): quit_to_menu_requested.emit(); _return_to_menu())
 	if quit != null: quit.pressed.connect(_quit_game)
+
+func _skip_active_tutorial() -> void:
+	if current_screen != &"pause" or _submission_locked or _run_bridge == null or not _run_bridge.has_method("skip_tutorial"):
+		return
+	_submission_locked = true
+	var error: Error = _run_bridge.skip_tutorial()
+	_submission_locked = false
+	if error != OK:
+		_set_pause_error(_bridge_error("Could not skip the tutorial."), _skip_active_tutorial)
+		_pause_retry.grab_focus()
+		return
+	_clear_pause_error()
+	_history.clear()
+	get_tree().paused = false
 
 func _give_up() -> void:
 	if current_screen != &"pause" or _submission_locked or _run_bridge == null or not _run_bridge.has_method("give_up"): return
@@ -646,7 +658,10 @@ func _set_pause_error(message: String, retry_action: Callable) -> void:
 	if _pause_status != null: _pause_status.text = message; _pause_status.show()
 	if _pause_retry != null: _pause_retry.show()
 	_pause_retry_action = retry_action
-	show_screen(&"pause")
+	if current_screen == &"pause":
+		_set_screen(&"pause")
+	else:
+		show_screen(&"pause")
 
 func _clear_pause_error() -> void:
 	if _pause_status != null: _pause_status.hide()

@@ -47,6 +47,8 @@ func _ready() -> void:
 		health.decay = null
 		health.decay_holdup = null
 	if combat_controller != null:
+		combat_controller.defense_enabled = false
+		combat_controller.heat.stagger_enabled = false
 		combat_controller.aerial_follow_ended.connect(_on_aerial_follow_ended)
 		var animation_bridge := get_node_or_null("CombatAnimationBridge") as CombatAnimationBridge
 		if animation_bridge == null:

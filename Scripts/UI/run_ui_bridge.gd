@@ -34,6 +34,17 @@ func can_skip_tutorial() -> bool:
 	var profile := profile_store.load_profile(catalog)
 	return profile_store.last_error == OK and profile.tutorial_completed
 
+func can_skip_active_tutorial() -> bool:
+	return is_instance_valid(controller) and controller.can_skip_active_tutorial()
+
+func skip_tutorial() -> Error:
+	if not is_instance_valid(controller):
+		last_flow_error = "Tutorial skip is unavailable."
+		return ERR_UNAVAILABLE
+	var error := controller.skip_tutorial()
+	last_flow_error = controller.last_flow_error
+	return error
+
 ## Keep the loaded resources alive so constructors and subsequent runs reuse
 ## the same weapon clips and enemy scenes from Godot's cache.
 func prepare_run_resources() -> bool:

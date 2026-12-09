@@ -48,6 +48,7 @@ var state: State = State.IDLE:
 		state = next
 var tick: int = 0
 var input_sampling_enabled: bool = true
+var defense_enabled: bool = true
 var parry_pressed_tick: int = -100000
 var is_airborne: bool = false
 var is_moving: bool = false
@@ -209,20 +210,22 @@ func step(pressed_actions: Array[StringName] = [], block_held: bool = false) -> 
 	for action in pressed_actions:
 		if was_following:
 			continue
+		if action == &"block" and not defense_enabled:
+			continue
 		input_buffer.push(action, tick)
 		if action == &"block":
 			parry_pressed_tick = tick
 	var priority_cancel_handled := _process_priority_cancel()
 	if not priority_cancel_handled and input_buffer.has_valid(&"dash", tick) and _try_dash():
 		input_buffer.consume(&"dash", tick)
-	if priority_cancel_handled and block_held and state not in [State.STAGGERED, State.EXECUTING, State.DASHING, State.DEAD]:
+	if defense_enabled and priority_cancel_handled and block_held and state not in [State.STAGGERED, State.EXECUTING, State.DASHING, State.DEAD]:
 		state = State.BLOCKING
 	if state == State.DEAD:
 		return
 	if not priority_cancel_handled and state not in [State.STAGGERED, State.EXECUTING, State.DASHING, State.AERIAL_FOLLOW]:
 		_process_weapon_switches()
 		if state not in [State.STAGGERED, State.EXECUTING, State.DASHING, State.AERIAL_FOLLOW]:
-			if block_held:
+			if defense_enabled and block_held:
 				state = State.BLOCKING
 			else:
 				if state == State.BLOCKING:
@@ -250,9 +253,9 @@ func receive_hit(hit: HitData, attacker: Object = null) -> DefenseResolver.Resul
 	if state == State.EXECUTING:
 		return DefenseResolver.Result.IGNORED
 	var fully_vulnerable := state == State.STAGGERED
-	var parry_active := not fully_vulnerable and tick - parry_pressed_tick >= 0 and tick - parry_pressed_tick <= tuning.parry_window_ticks
+	var parry_active := defense_enabled and not fully_vulnerable and tick - parry_pressed_tick >= 0 and tick - parry_pressed_tick <= tuning.parry_window_ticks
 	var iframe_active := state == State.DASHING and dash.is_invulnerable()
-	var result := defense.resolve(hit.damage, iframe_active, parry_active, state == State.BLOCKING, tuning)
+	var result := defense.resolve(hit.damage, iframe_active, parry_active, defense_enabled and state == State.BLOCKING, tuning)
 	var unique_parry_contact := result != DefenseResolver.Result.PARRIED or _claim_parry_contact(hit, attacker)
 	if unique_parry_contact:
 		var from_drone := attacker is Enemy and (attacker as Enemy).definition != null and (attacker as Enemy).definition.role == &"drone"
@@ -349,7 +352,7 @@ func _process_priority_cancel() -> bool:
 	if combo.current_node == null:
 		return false
 	var candidates: Array[Dictionary] = []
-	if input_buffer.has_valid(&"block", tick) and combo.can_cancel(&"block_parry"):
+	if defense_enabled and input_buffer.has_valid(&"block", tick) and combo.can_cancel(&"block_parry"):
 		candidates.append({"action": &"block_parry", "input": &"block"})
 	if input_buffer.has_valid(&"dash", tick) and combo.can_cancel(&"dodge"):
 		candidates.append({"action": &"dodge", "input": &"dash"})
@@ -766,7 +769,7 @@ func _on_battery_changed(value: float, maximum: float) -> void:
 	_emit_event(&"battery_changed", [value, maximum])
 
 func _on_staggered(duration_ticks: int) -> void:
-	if state == State.DEAD:
+	if state == State.DEAD or not heat.stagger_enabled:
 		return
 	_abort_execution(&"staggered")
 	combo.cancel()

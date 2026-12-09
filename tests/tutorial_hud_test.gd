@@ -2,53 +2,58 @@ extends SceneTree
 
 func _initialize() -> void:
 	InputRebinder.new().reset_defaults()
-	var keyboard := DeviceTracker.Device.KEYBOARD_MOUSE
-	var lesson_one := CombatHudPresenter.format_tutorial_objectives(RunProgressionState.Phase.TUTORIAL_1, 0, keyboard)
-	assert(lesson_one.size() == 3)
-	assert(lesson_one[0].contains(PromptGlyphs.get_glyph(&"light", keyboard)))
-	assert(lesson_one[0].contains("land a light hit"))
-	assert(lesson_one[1].contains(PromptGlyphs.get_glyph(&"heavy", keyboard)))
-	assert(lesson_one[2].contains("dodge during an enemy wind-up"))
-	var completed_one := CombatHudPresenter.format_tutorial_objectives(RunProgressionState.Phase.TUTORIAL_1, RunProgressionState.Objective.LIGHT | RunProgressionState.Objective.DODGE, keyboard)
-	assert(completed_one[0] == "✓ LIGHT ATTACK — complete")
-	assert(completed_one[1].contains("HEAVY ATTACK"))
-	assert(completed_one[2] == "✓ DODGE — complete")
-	var lesson_two := CombatHudPresenter.format_tutorial_objectives(RunProgressionState.Phase.TUTORIAL_2, 0, keyboard)
-	assert(lesson_two.size() == 2)
-	assert(lesson_two[0].contains(PromptGlyphs.get_glyph(&"shoot", keyboard)))
-	assert(lesson_two[0].contains("hit an enemy"))
-	assert(lesson_two[1].contains(PromptGlyphs.get_glyph(&"execute", keyboard)))
+	var hud := load("res://Scenes/UI/CombatHud.tscn").instantiate() as Control
+	root.add_child(hud)
+	var presenter := CombatHudPresenter.new()
+	root.add_child(presenter)
+	presenter.attach_hud(hud)
+	var run := RunController.new()
+	run.context = StageContext.new()
+	run.context.phase = RunProgressionState.Phase.TUTORIAL_1
+	run.service.run = RunProgressionState.new()
+	run.service.run.phase = RunProgressionState.Phase.TUTORIAL_1
+	presenter.run_controller = run
+	presenter._refresh_tutorial_hud()
+	var column := hud.get_node("RightColumn/WeaponStatus/WeaponColumn")
+	for row_name in ["DashPrompt", "LightPrompt", "HeavyPrompt", "ShootPrompt", "ExecutePrompt"]:
+		assert(column.get_node_or_null(row_name) != null)
+	assert(hud.find_child("TutorialObjectives", true, false) == null)
+	var light := column.get_node("LightPrompt") as HBoxContainer
+	var light_label := light.get_node("Action") as Label
+	run.service.run.tutorial_objectives = RunProgressionState.Objective.LIGHT
+	presenter._refresh_tutorial_hud()
+	assert(light_label.text.begins_with("[x]"))
+	assert(light.modulate.g > light.modulate.r)
+	run.service.run.tutorial_objectives = 0
+	run.context.phase = RunProgressionState.Phase.TUTORIAL_2
+	run.service.run.phase = RunProgressionState.Phase.TUTORIAL_2
+	presenter._refresh_tutorial_hud()
+	assert(not light_label.text.begins_with("[x]"))
+	assert(light.modulate == Color.WHITE)
+	var shoot := column.get_node("ShootPrompt") as HBoxContainer
+	var shoot_binding := shoot.get_node("Binding") as HBoxContainer
+	assert(shoot_binding.get_child_count() > 0)
 	var rebound := InputEventKey.new()
 	rebound.physical_keycode = KEY_K
 	InputMap.action_erase_events(&"shoot")
 	InputMap.action_add_event(&"shoot", rebound)
-	assert(CombatHudPresenter.format_tutorial_objectives(RunProgressionState.Phase.TUTORIAL_2, 0, keyboard)[0].begins_with("K  "))
-	assert(CombatHudPresenter.format_tutorial_objectives(RunProgressionState.Phase.TUTORIAL_2, 0, DeviceTracker.Device.XBOX)[0].begins_with("Unbound  "))
-	assert(CombatHudPresenter.format_tutorial_objectives(RunProgressionState.Phase.ARCADE, 0, keyboard).is_empty())
-
-	var presenter := CombatHudPresenter.new()
-	var run := RunController.new()
-	presenter._connect_tutorial_updates(run)
-	assert(run.tutorial_objectives_changed.is_connected(presenter._on_tutorial_objectives_changed))
-	run.tutorial_objectives_changed.emit(RunProgressionState.Objective.HEAVY)
-	presenter._disconnect_tutorial_updates(run)
-	assert(not run.tutorial_objectives_changed.is_connected(presenter._on_tutorial_objectives_changed))
-	var tracker := DeviceTracker.new()
-	presenter.bind(null, null, run, tracker)
-	run.free()
-	presenter.unbind()
-	if presenter.device_tracker != null:
-		push_error("Unbind must clear live HUD references after the previous controller was freed.")
-		presenter.free()
-		tracker.free()
-		quit(1)
-		return
-	var replacement_run := RunController.new()
-	presenter.bind(null, null, replacement_run, tracker)
-	assert(is_same(presenter.run_controller, replacement_run))
-	presenter.unbind()
+	presenter.refresh_binding_prompts()
+	assert(shoot.tooltip_text.begins_with("K -"))
+	assert(shoot_binding.get_child_count() > 0)
+	assert(not shoot.tooltip_text.contains("hit an enemy"))
+	run.service.run.tutorial_objectives = RunProgressionState.Objective.REVOLVER
+	presenter._refresh_tutorial_hud()
+	assert((shoot.get_node("Action") as Label).text.begins_with("[x]"))
+	assert(shoot.tooltip_text.ends_with("complete"))
+	run.service.run.tutorial_objectives = 0
+	run.context.phase = RunProgressionState.Phase.ARCADE
+	run.service.run.phase = RunProgressionState.Phase.ARCADE
+	presenter._refresh_tutorial_hud()
+	assert((shoot.get_node("Action") as Label).text == "Revolver")
+	assert(shoot.modulate == Color.WHITE)
+	assert(shoot.tooltip_text.begins_with("K -"))
 	presenter.free()
-	replacement_run.free()
-	tracker.free()
-	print("PASS: tutorial HUD formats remaining and completed objectives with active bindings, and disconnects cleanly")
+	run.free()
+	hud.free()
+	print("PASS: HUD command rows preserve bindings and clear tutorial state across phase and attempt masks")
 	quit()

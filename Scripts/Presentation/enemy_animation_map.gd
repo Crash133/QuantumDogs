@@ -2,7 +2,7 @@ class_name EnemyAnimationMap
 extends Resource
 
 ## Visual state -> action name on the role scene's imported AnimationPlayer.
-## Keys: idle, pursue, windup, attack, recovery, hit (stun), stagger (Elite
+## Keys: idle, pursue, windup, attack, recovery, hit, knockdown, get_up, stagger (Elite
 ## heat), defeated. Values must be inspected source action names.
 @export var role: StringName
 @export var clips: Dictionary[StringName, StringName] = {}

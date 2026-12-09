@@ -5,5 +5,5 @@
 [resource]
 script = ExtResource("1_map")
 role = &"common"
-clips = Dictionary[StringName, StringName]({&"idle": &"CommonIdle", &"pursue": &"CommonWalking", &"windup": &"CommonAttack1", &"attack": &"CommonAttack1", &"recovery": &"CommonAttack1", &"hit": &"CommonHit1", &"stagger": &"CommonHit2", &"defeated": &"CommonKUFall"})
+clips = Dictionary[StringName, StringName]({&"idle": &"CommonIdle", &"pursue": &"CommonWalking", &"windup": &"CommonAttack1", &"attack": &"CommonAttack1", &"recovery": &"CommonAttack1", &"hit": &"CommonHit1", &"knockdown": &"CommonHit1", &"get_up": &"CommonHit1", &"stagger": &"CommonHit2", &"defeated": &"CommonKUFall"})
 fallback = &"CommonIdle"
