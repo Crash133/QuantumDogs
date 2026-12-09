@@ -188,9 +188,16 @@ func _prepare_new_game(mode: StringName, seed: int, starter_id: StringName, skip
 	if skip_tutorial and not profile.tutorial_completed:
 		last_flow_error = "Finish the tutorial before skipping it."
 		return {"success": false}
+	# Permanent purchases survive ordinary runs; unused currency never does.
+	var previous_balance := profile.style_points
+	profile.style_points = 0.0
 	var build_result := _prepare_combat_build(profile, run)
 	if not build_result.get("ok", false):
 		last_flow_error = _combat_build_error(build_result)
+		return {"success": false}
+	var profile_error := profile_store.save_profile(profile)
+	if profile_error != OK:
+		last_flow_error = "Could not save the new run wallet: " + error_string(profile_error)
 		return {"success": false}
 	var checkpoint_error: Error
 	if run.phase == RunProgressionState.Phase.SECOND_WEAPON:
@@ -200,7 +207,11 @@ func _prepare_new_game(mode: StringName, seed: int, starter_id: StringName, skip
 	else:
 		checkpoint_error = checkpoint_store.clear()
 	if checkpoint_error != OK:
+		profile.style_points = previous_balance
+		var rollback_error := profile_store.save_profile(profile)
 		last_flow_error = "Could not replace the active run: " + error_string(checkpoint_error)
+		if rollback_error != OK:
+			last_flow_error += "; wallet recovery failed: " + error_string(rollback_error)
 		return {"success": false}
 	return {"success": true, "profile": profile, "run": run, "build": build_result.build}
 
@@ -747,9 +758,13 @@ func stop_attempt() -> void:
 func _on_run_ended() -> void:
 	stop_attempt()
 	_checkpoint_invalidated_in_memory = true
+	var currency_error := OK if crowd_testing_enabled else checkpoint_store.forfeit_currency()
 	var invalidate_error := OK if crowd_testing_enabled else checkpoint_store.invalidate_checkpoint()
 	var failure := ""
-	if invalidate_error != OK:
+	if service.last_save_error != OK or currency_error != OK:
+		failure = "Could not save the forfeited run currency: " + error_string(service.last_save_error if service.last_save_error != OK else currency_error)
+		last_flow_error = failure
+	elif invalidate_error != OK:
 		failure = "Could not invalidate the ended run checkpoint: " + error_string(invalidate_error)
 		last_flow_error = failure
 	run_ended.emit({"depth": service.run.ascent_depth, "style_points_earned": style_points_earned, "checkpoint_kept": false, "checkpoint_error": failure})

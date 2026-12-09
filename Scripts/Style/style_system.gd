@@ -36,6 +36,9 @@ func configure(event_bus: Node, action_definitions: Array[StyleActionDefinition]
 	for action in actions:
 		if action == null or action.id.is_empty() or action.event_name.is_empty():
 			continue
+		# Rank and payout are earned by confirmed hits, never by input alone.
+		if action.event_name != &"hit_landed":
+			continue
 		var event_actions: Array = _actions_by_event.get(action.event_name, [])
 		var already_configured := false
 		for existing in event_actions:
@@ -99,7 +102,12 @@ func _disconnect_events() -> void:
 				_event_bus.disconnect(event_name, callback)
 	_connections.clear()
 
-func _on_hit_landed(_hit_data: Variant, _target: Object) -> void:
+func _on_hit_landed(hit_data: Variant, target: Object) -> void:
+	# CombatEvents also reports enemy attacks; they cannot earn player style.
+	if not hit_data is HitData or not is_instance_valid(hit_data.source) or not hit_data.source is Player:
+		return
+	if not is_instance_valid(target) or target is Player:
+		return
 	_apply_event_actions(&"hit_landed")
 
 func _on_enemy_killed(_target: Object, _hit_data: Variant) -> void:

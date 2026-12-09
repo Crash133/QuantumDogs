@@ -3,13 +3,13 @@
 [ext_resource type="Script" path="res://Scripts/Integration/combat_build_policy.gd" id="1_policy"]
 
 [resource]
-resource_name = "PLACEHOLDER stat effects (D1 unapproved): plan fixture values, level 2 extends the level-1 step"
+resource_name = "Levels 1-10: baseline plus nine gradual steps preserving previous maximum bonuses"
 script = ExtResource("1_policy")
 stat_values = {
-&"battery_drain_reduction": [1.0, 0.8, 0.6],
-&"damage": [1.0, 1.25, 1.5],
-&"dash_cooldown_reduction": [1.0, 0.5, 0.25],
-&"heat_damage_multiplier": [1.0, 1.5, 2.0],
-&"heat_gauge_increase": [0.0, 20.0, 40.0]
+&"battery_drain_reduction": [1.0, 0.95555556, 0.91111111, 0.86666667, 0.82222222, 0.77777778, 0.73333333, 0.68888889, 0.64444444, 0.6],
+&"damage": [1.0, 1.05555556, 1.11111111, 1.16666667, 1.22222222, 1.27777778, 1.33333333, 1.38888889, 1.44444444, 1.5],
+&"dash_cooldown_reduction": [1.0, 0.91666667, 0.83333333, 0.75, 0.66666667, 0.58333333, 0.5, 0.41666667, 0.33333333, 0.25],
+&"heat_damage_multiplier": [1.0, 1.11111111, 1.22222222, 1.33333333, 1.44444444, 1.55555556, 1.66666667, 1.77777778, 1.88888889, 2.0],
+&"heat_gauge_increase": [0.0, 4.44444444, 8.88888889, 13.33333333, 17.77777778, 22.22222222, 26.66666667, 31.11111111, 35.55555556, 40.0]
 }
 upgrade_values = {}

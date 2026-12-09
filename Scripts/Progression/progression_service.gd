@@ -47,7 +47,7 @@ func profile_snapshot() -> Dictionary:
 		var level: int = profile.stat_levels.get(definition.stat_id, 0)
 		var capped := level >= definition.max_level
 		var cost := 0.0 if capped else definition.cost_by_level[level]
-		stats.append({"id": definition.stat_id, "level": level, "cap": definition.max_level, "cost": cost, "capped": capped, "can_purchase": not run.ended and not capped and profile.style_points >= cost})
+		stats.append({"id": definition.stat_id, "level": level + 1, "cap": definition.max_level + 1, "cost": cost, "capped": capped, "can_purchase": not run.ended and not capped and profile.style_points >= cost})
 	return {"style_points": profile.style_points, "stat_levels": profile.get_stat_levels(), "stats": stats, "save_error": last_save_error}
 
 func build_reward_offer(is_weapon_milestone: bool) -> Dictionary:
@@ -113,6 +113,8 @@ func _commit_second_weapon(id: StringName) -> bool:
 
 func on_player_dead(revives: int) -> void:
 	if run.end_run_if_dead(revives):
+		profile.style_points = 0.0
+		_persist()
 		_offer.clear()
 		run_ended.emit()
 

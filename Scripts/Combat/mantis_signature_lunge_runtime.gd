@@ -21,9 +21,9 @@ func revolver_hit(target: Object) -> void:
 		_primed_target = weakref(target)
 
 func attack_started(node: ComboNode) -> void:
+	_clear_lunge()
 	if node == null or node.id != LUNGE_NODE_ID:
 		return
-	_clear_lunge()
 	var target := _resolve_target(_primed_target)
 	_primed_target = null
 	if target == null and context != null and context.controller != null and context.controller.targeting_service != null:
@@ -34,6 +34,10 @@ func attack_started(node: ComboNode) -> void:
 	_lunge_target = weakref(target)
 
 func tick(node: ComboNode, _node_tick: int, _hitboxes: Array[HitboxProxy]) -> void:
+	# Normal completion does not emit ComboRunner.cancelled. Movement belongs
+	# only to the Lunge node, including when it chains into another attack.
+	if node == null or node.id != LUNGE_NODE_ID:
+		_clear_lunge()
 	if not _target_is_live(_resolve_target(_primed_target)):
 		_primed_target = null
 	if not _target_is_live(_resolve_target(_lunge_target)):

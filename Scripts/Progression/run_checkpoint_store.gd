@@ -147,6 +147,18 @@ func invalidate_checkpoint() -> Error:
 	if mark_error != OK: return mark_error
 	return clear()
 
+## Give up forfeits the wallet while retaining the existing Continue checkpoint.
+func forfeit_currency() -> Error:
+	if not has_checkpoint():
+		last_error = OK
+		return OK
+	var cfg := ConfigFile.new()
+	last_error = cfg.load(path)
+	if last_error != OK:
+		return last_error
+	cfg.set_value("checkpoint", "profile_style_points", 0.0)
+	return _save_config(cfg)
+
 ## Restore the active level's currency, and restore stat levels only when an
 ## unresolved reward purchase would otherwise become permanent.
 func reconcile_profile(store: ProfileStore, catalog: ProgressionCatalog) -> Error:

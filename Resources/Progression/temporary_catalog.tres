@@ -7,32 +7,32 @@
 [sub_resource type="Resource" id="s0"]
 script = ExtResource("2")
 stat_id = &"damage"
-max_level = 2
-cost_by_level = PackedFloat32Array(10, 20)
+max_level = 9
+cost_by_level = PackedFloat32Array(50, 75, 100, 125, 150, 200, 250, 325, 400)
 
 [sub_resource type="Resource" id="s1"]
 script = ExtResource("2")
 stat_id = &"heat_damage_multiplier"
-max_level = 2
-cost_by_level = PackedFloat32Array(10, 20)
+max_level = 9
+cost_by_level = PackedFloat32Array(50, 75, 100, 125, 150, 200, 250, 325, 400)
 
 [sub_resource type="Resource" id="s2"]
 script = ExtResource("2")
 stat_id = &"battery_drain_reduction"
-max_level = 2
-cost_by_level = PackedFloat32Array(10, 20)
+max_level = 9
+cost_by_level = PackedFloat32Array(50, 75, 100, 125, 150, 200, 250, 325, 400)
 
 [sub_resource type="Resource" id="s3"]
 script = ExtResource("2")
 stat_id = &"dash_cooldown_reduction"
-max_level = 2
-cost_by_level = PackedFloat32Array(10, 20)
+max_level = 9
+cost_by_level = PackedFloat32Array(50, 75, 100, 125, 150, 200, 250, 325, 400)
 
 [sub_resource type="Resource" id="s4"]
 script = ExtResource("2")
 stat_id = &"heat_gauge_increase"
-max_level = 2
-cost_by_level = PackedFloat32Array(10, 20)
+max_level = 9
+cost_by_level = PackedFloat32Array(50, 75, 100, 125, 150, 200, 250, 325, 400)
 
 [sub_resource type="Resource" id="placeholder"]
 resource_name = "TEMPORARY: owner-authored arena/encounter required"

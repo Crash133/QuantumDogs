@@ -40,7 +40,7 @@ func _initialize() -> void:
 	presenter.refresh_binding_prompts()
 	assert(shoot.tooltip_text.begins_with("K -"))
 	assert(shoot_binding.get_child_count() > 0)
-	assert(not shoot.tooltip_text.contains("hit an enemy"))
+	assert(shoot.tooltip_text.contains("hit an enemy"))
 	run.service.run.tutorial_objectives = RunProgressionState.Objective.REVOLVER
 	presenter._refresh_tutorial_hud()
 	assert((shoot.get_node("Action") as Label).text.begins_with("[x]"))

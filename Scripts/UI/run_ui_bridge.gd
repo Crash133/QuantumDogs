@@ -144,7 +144,29 @@ func give_up() -> Error:
 	if _crowd_testing_enabled or _reset_requested or _reset_marker_exists():
 		_reset_requested = true
 		return _finish_crowd_reset()
-	return leave_run()
+	var error := prepare_menu()
+	if error != OK:
+		return error
+	var profile := profile_store.load_profile(catalog)
+	if FileAccess.file_exists(profile_store.path) and profile_store.last_error != OK:
+		last_flow_error = "Could not load the run wallet: " + error_string(profile_store.last_error)
+		return profile_store.last_error
+	var previous_balance := profile.style_points
+	profile.style_points = 0.0
+	error = profile_store.save_profile(profile)
+	if error != OK:
+		last_flow_error = "Could not save the forfeited run currency: " + error_string(error)
+		return error
+	error = checkpoint_store.forfeit_currency()
+	if error != OK:
+		profile.style_points = previous_balance
+		var rollback_error := profile_store.save_profile(profile)
+		last_flow_error = "Could not forfeit checkpoint currency: " + error_string(error)
+		if rollback_error != OK:
+			last_flow_error += "; wallet recovery failed: " + error_string(rollback_error)
+		return error
+	_discard_run()
+	return OK
 
 func _reset_marker_path() -> String:
 	return ProjectSettings.globalize_path(checkpoint_store.path + ".reset_pending")

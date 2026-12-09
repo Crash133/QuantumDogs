@@ -8,6 +8,8 @@ var run_controller: RunController
 var device_tracker: DeviceTracker
 var _style_hud: StyleHud
 var _tutorial_rows_ready := false
+const TUTORIAL_INSTRUCTION := preload("res://Scripts/UI/tutorial_instruction.gd")
+var _tutorial_instruction: PanelContainer
 ## Blinking warning glyph appears at or below this Battery ratio.
 var low_battery_ratio: float = 0.25
 var reduce_motion: bool = false
@@ -16,6 +18,9 @@ var kills: int = 0
 var _dash_icon_count: int = -1
 ## Weapon id -> icon node on the bottom-left d-pad. The equipped weapon is lit.
 const WEAPON_ICONS := {&"mantis_blades": "Mantis", &"rocket_lance": "Lance", &"saber": "Saber", &"greatsword": "Sword"}
+const WEAPON_SWITCH_HINTS := {"Mantis": &"switch_1", "Saber": &"switch_2", "Lance": &"switch_3", "Sword": &"switch_4"}
+const WEAPON_KEY_POSITIONS := {"Mantis": Vector2(0.5, 1.0 / 6.0), "Saber": Vector2(0.5, 5.0 / 6.0), "Lance": Vector2(1.0 / 6.0, 0.5), "Sword": Vector2(5.0 / 6.0, 0.5)}
+const WEAPON_KEY_SCALE := 1.0
 const ICON_ACTIVE := Color(0.25, 0.9, 1.0, 1.0)
 const ICON_OWNED := Color(0.6, 0.68, 0.78, 0.85)
 ## Not in the loadout: blacked out like a locked roster slot.
@@ -27,6 +32,12 @@ func attach_hud(root: Control) -> void:
 	# The HUD scene already holds the Style feedback; never stack a second copy.
 	_style_hud = hud.find_child("StyleRank", true, false) as StyleHud
 	_ensure_tutorial_rows()
+	_tutorial_instruction = hud.get_node_or_null("TutorialInstruction") as PanelContainer
+	if _tutorial_instruction == null:
+		_tutorial_instruction = PanelContainer.new()
+		_tutorial_instruction.set_script(TUTORIAL_INSTRUCTION)
+		hud.add_child(_tutorial_instruction)
+	_refresh_weapon_key_hints(DeviceTracker.Device.KEYBOARD_MOUSE)
 
 func bind(player_node: Player, style: Node, run: RunController, tracker: DeviceTracker) -> void:
 	unbind()
@@ -58,6 +69,8 @@ func bind(player_node: Player, style: Node, run: RunController, tracker: DeviceT
 	_refresh_tutorial_hud()
 
 func unbind() -> void:
+	if is_instance_valid(_tutorial_instruction):
+		_tutorial_instruction.hide()
 	if is_instance_valid(style_system) and is_instance_valid(_style_hud):
 		for signal_name in [&"style_changed", &"action_tally_changed", &"style_points_awarded", &"damage_penalty_applied"]:
 			var callback := Callable(_style_hud, "_on_" + String(signal_name))
@@ -271,12 +284,50 @@ func _update_encounter() -> void:
 
 func _on_device_changed(device: int) -> void:
 	if hud == null: return
+	_refresh_weapon_key_hints(device)
 	var controls := hud.get_node_or_null("RightColumn/WeaponStatus/WeaponColumn")
 	if controls != null:
 		for row in controls.get_children():
 			if row.has_method("refresh"):
 				row.refresh(device)
 	_refresh_tutorial_hud()
+
+func _refresh_weapon_key_hints(device: DeviceTracker.Device) -> void:
+	var grid := hud.get_node_or_null("WeaponPanel/GridContainer")
+	if grid == null:
+		return
+	var desktop := device == DeviceTracker.Device.KEYBOARD_MOUSE
+	var dpad := grid.get_node_or_null("DPad") as TextureRect
+	if dpad == null:
+		return
+	# The key cross replaces the D-pad inside its existing center cell.
+	dpad.self_modulate.a = 0.0 if desktop else 1.0
+	for icon_name: String in WEAPON_SWITCH_HINTS:
+		var keycap := dpad.get_node_or_null(icon_name + "Key") as TextureRect
+		if keycap == null:
+			keycap = TextureRect.new()
+			keycap.name = icon_name + "Key"
+			keycap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			keycap.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			keycap.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			dpad.add_child(keycap)
+			var center: Vector2 = Vector2(0.5, 0.5) + (WEAPON_KEY_POSITIONS[icon_name] - Vector2(0.5, 0.5)) * WEAPON_KEY_SCALE
+			var half_size := WEAPON_KEY_SCALE / 6.0
+			keycap.anchor_left = center.x - half_size
+			keycap.anchor_right = center.x + half_size
+			keycap.anchor_top = center.y - half_size
+			keycap.anchor_bottom = center.y + half_size
+		keycap.visible = desktop
+		if desktop:
+			var action: StringName = WEAPON_SWITCH_HINTS[icon_name]
+			var icons := PromptGlyphs.get_icon_names(action, device)
+			if not icons.is_empty():
+				var texture := load("res://Assets/UI/InputPrompts/" + icons.back() + ".png") as Texture2D
+				var cropped := AtlasTexture.new()
+				cropped.atlas = texture
+				cropped.region = Rect2(texture.get_image().get_used_rect())
+				keycap.texture = cropped
+			keycap.tooltip_text = PromptGlyphs.get_glyph(action, device)
 
 func refresh_binding_prompts() -> void:
 	_on_device_changed(device_tracker.current_device if is_instance_valid(device_tracker) else DeviceTracker.Device.KEYBOARD_MOUSE)
@@ -328,10 +379,14 @@ func _refresh_tutorial_hud() -> void:
 	var objectives := _tutorial_objective_map(_tutorial_phase())
 	var mask := run_controller.get_tutorial_objectives() if run_controller != null else 0
 	var device := device_tracker.current_device if is_instance_valid(device_tracker) else DeviceTracker.Device.KEYBOARD_MOUSE
+	if is_instance_valid(_tutorial_instruction):
+		_tutorial_instruction.call("present", _tutorial_phase(), mask, device)
+	var tutorial_active := _tutorial_phase() in [RunProgressionState.Phase.TUTORIAL_1, RunProgressionState.Phase.TUTORIAL_2]
 	for row_name in ["DashPrompt", "LightPrompt", "HeavyPrompt", "ShootPrompt", "ExecutePrompt"]:
 		var row := hud.find_child(row_name, true, false) as HBoxContainer
 		if row == null:
 			continue
+		row.visible = not tutorial_active
 		var action: StringName = row.get("action")
 		var objective: Dictionary = objectives.get(action, {})
 		var action_label := row.get_node("Action") as Label

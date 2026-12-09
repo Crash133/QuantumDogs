@@ -2,6 +2,7 @@ class_name StatUpgradeDefinition
 extends Resource
 
 @export var stat_id: StringName
+## Number of paid increments; displayed levels include the free level-1 baseline.
 @export var max_level: int = 0
 @export var cost_by_level: PackedFloat32Array = []
 
