@@ -12,6 +12,7 @@ const DEFAULTS := {
 	"battery_drain_enabled": true,
 	"reduce_motion": false,
 	"crowd_testing": false,
+	"language": "en",
 }
 
 func default_settings() -> Dictionary:
@@ -45,4 +46,5 @@ func _validated(values: Dictionary) -> Dictionary:
 	result.battery_drain_enabled = bool(result.battery_drain_enabled)
 	result.reduce_motion = bool(result.reduce_motion)
 	result.crowd_testing = bool(result.crowd_testing)
+	if not result.language in ["en", "pt_BR"]: result.language = "en"
 	return result

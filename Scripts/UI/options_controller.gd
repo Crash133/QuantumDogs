@@ -7,6 +7,7 @@ signal settings_changed(settings: Dictionary)
 const ACTION_LABELS := {&"switch_1": "MANTIS BLADES", &"switch_2": "SABER", &"switch_3": "ROCKET LANCE", &"switch_4": "GREATSWORD"}
 const REBIND_ACTIONS: Array[StringName] = [&"light", &"heavy", &"dash", &"jump", &"block", &"execute", &"shoot", &"switch_1", &"switch_2", &"switch_3", &"switch_4"]
 const SETTINGS_STORE_SCRIPT = preload("res://Scripts/UI/options_store.gd")
+const LANGUAGE_SETTINGS = preload("res://Scripts/UI/language_settings.gd")
 var store: RefCounted = SETTINGS_STORE_SCRIPT.new()
 var rebinder := InputRebinder.new()
 var settings: Dictionary = {}
@@ -40,6 +41,7 @@ func attach_panel(options_panel: Control, tracker: DeviceTracker = null) -> void
 		_device_tracker.device_changed.connect(_on_device_changed)
 	if panel == null: return
 	_ensure_crowd_testing_control()
+	_ensure_language_control()
 	_bind_controls()
 	_refresh_controls()
 
@@ -146,6 +148,8 @@ func _on_display_control_changed(value: Variant, key: StringName) -> void:
 
 func _refresh_controls() -> void:
 	if panel == null: return
+	var language := panel.find_child("LanguageOption", true, false) as OptionButton
+	if language != null: language.select(1 if settings.get("language", "en") == "pt_BR" else 0)
 	for pair in [["MasterVolume", "master_volume"], ["MusicVolume", "music_volume"], ["SfxVolume", "sfx_volume"]]:
 		var slider := panel.find_child(pair[0], true, false) as HSlider
 		if slider != null: slider.set_value_no_signal(float(settings[pair[1]]))
@@ -179,6 +183,30 @@ func _ensure_crowd_testing_control() -> void:
 	if reduce != null:
 		settings_container.move_child(checkbox, reduce.get_index() + 1)
 
+func _ensure_language_control() -> void:
+	if panel.find_child("LanguageOption", true, false) != null: return
+	var container := panel.find_child("Settings", true, false) as VBoxContainer
+	if container == null: return
+	var label := Label.new()
+	label.name = "LanguageLabel"
+	label.text = "LANGUAGE"
+	container.add_child(label)
+	container.move_child(label, 0)
+	var language := OptionButton.new()
+	language.name = "LanguageOption"
+	language.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	language.add_item("English")
+	language.add_item("Português (Brasil)")
+	language.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	language.custom_minimum_size.y = 42.0
+	container.add_child(language)
+	container.move_child(language, 1)
+	language.item_selected.connect(func(index: int) -> void:
+		var candidate := settings.duplicate(true)
+		candidate.language = "pt_BR" if index == 1 else "en"
+		apply(candidate)
+		_refresh_controls())
+
 func is_crowd_testing_enabled() -> bool:
 	return _crowd_testing_forced or bool(settings.get("crowd_testing", false))
 
@@ -193,6 +221,7 @@ func _display_mode_name(mode: int) -> StringName:
 	return &"fullscreen" if mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN else (&"borderless" if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else &"windowed")
 
 func _apply(settings_to_apply: Dictionary, combat: CombatController = null) -> void:
+	LANGUAGE_SETTINGS.apply_locale(String(settings_to_apply.get("language", "en")))
 	_apply_display(settings_to_apply)
 	for pair in [["Master", "master_volume"], ["Music", "music_volume"], ["SFX", "sfx_volume"]]:
 		var bus := AudioServer.get_bus_index(pair[0])

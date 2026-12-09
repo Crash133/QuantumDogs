@@ -17,9 +17,12 @@ var _notice_tween: Tween
 const LABELS = ["ormant", "locking", "ootstrapping", "ccelerated", "urge", ["uper", "ooled"], ["ingularity", "hift"]]
 
 func _ready() -> void:
+	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_rank_text = get_node_or_null("../RichTextLabel")
 	_aux_rect = get_node_or_null("../AuxRect")
 	_aux_text = get_node_or_null("../AuxLabel")
+	for caption in [_rank_text, _aux_text]:
+		if is_instance_valid(caption): caption.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_build_regions()
 	var system := get_node_or_null("../../../../StyleSystem")
 	if system != null:
@@ -29,6 +32,8 @@ func attach_style_system(system: Node, rating_display: Label, action_display: Co
 	_rating_label = rating_display
 	_action_list = action_display
 	_payout_label = payout_display
+	for caption in [_rating_label, _action_list, _payout_label]:
+		if is_instance_valid(caption): caption.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_animation_player = animation
 	system.style_changed.connect(_on_style_changed)
 	system.action_tally_changed.connect(_on_action_tally_changed)
