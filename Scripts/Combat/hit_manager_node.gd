@@ -161,6 +161,13 @@ func _physics_process_body(delta: float) -> void:
 			continue
 		var context := snapshot_contact(hitbox, hurtbox, contact)
 		var attack_basis: Basis = context.hitbox_transform.basis if context.has_hitbox_transform else hitbox.global_basis
+		if hitbox.has_reaction_basis:
+			attack_basis = hitbox.reaction_basis
+		if hitbox.radial_reaction and hurtbox.combatant is Node3D:
+			var outward: Vector3 = hurtbox.combatant.global_position - hitbox.global_position
+			outward.y = 0.0
+			if not outward.is_zero_approx():
+				attack_basis = Basis.looking_at(outward.normalized(), Vector3.UP)
 		resolver.resolve_contact(hitbox.hit_spec, float(contact.potency), hitbox.owner_combatant, hurtbox.combatant, null, hitbox.weapon_id, attack_basis, hitbox.feedback_burst_id, context, hitbox.melee_action)
 	contact_step_finished.emit(native_usec, Time.get_ticks_usec() - callback_started, contacts.size())
 
@@ -171,6 +178,7 @@ func snapshot_contact(hitbox: HitboxProxy, _hurtbox: HurtboxProxy, native_contac
 	if hitbox == null or not is_instance_valid(hitbox):
 		return context
 	context.attack_id = hitbox.feedback_burst_id
+	context.move_id = hitbox.move_id
 	context.hitbox_id = hitbox.hitbox_id
 	context.set_attacker(hitbox.owner_combatant)
 	var pose: Variant = native_contact.get(&"transform")

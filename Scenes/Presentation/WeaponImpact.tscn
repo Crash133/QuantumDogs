@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Presentation/weapon_impact_effect.gd" id="1_v6t87"]
+
+[node name="WeaponImpact" type="Node3D" unique_id=281227274]
+script = ExtResource("1_v6t87")

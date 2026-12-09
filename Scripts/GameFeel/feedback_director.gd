@@ -16,12 +16,17 @@ extends Node
 @export var catalog: FeedbackCatalog
 ## Per-attack presentation cues (swing trails) for the attack observer.
 @export var attack_catalog: AttackPresentationCatalog
+## Contact-only feedback, editable independently of attack procedures.
+@export var weapon_impact_tuning: WeaponImpactTuning = preload("res://Resources/GameFeel/weapon_impact_tuning.tres")
 
 @export_group("Handlers")
 @export var time_handler: FeedbackTimeHandler
 @export var camera_handler: FeedbackCameraHandler
 @export var vfx_handler: FeedbackVfxHandler
 @export var attack_observer: AttackPresentationObserver
+var target_handler: FeedbackTargetHandler
+const DAMAGE_NUMBER_HANDLER := preload("res://Scripts/GameFeel/feedback_damage_number_handler.gd")
+var damage_number_handler: Node
 
 @export_group("Tuning")
 ## After an execution, hit/kill impacts for the same target are skipped this long.
@@ -44,8 +49,15 @@ var _last_rank: int = 0
 var _reduced_motion: bool = false
 var _requests: int = 0
 var _handled: int = 0
+## Longer lived than the time handler's short overlap window: one accent per
+## melee swing, even when a retired hitbox finds another target later.
+var _impact_accents: Dictionary = {}
 
 func _ready() -> void:
+	damage_number_handler = DAMAGE_NUMBER_HANDLER.new()
+	add_child(damage_number_handler)
+	target_handler = FeedbackTargetHandler.new()
+	add_child(target_handler)
 	# JuiceManager.hit_stop() forwards to the single time owner.
 	var juice := get_node_or_null("/root/JuiceManager")
 	if juice != null and time_handler != null:
@@ -73,17 +85,28 @@ func request(feedback: FeedbackRequest, channels: Dictionary = {}) -> bool:
 		return false
 	var acted := false
 	var all_channels := channels.is_empty()
-	if (all_channels or bool(channels.get(&"time", false))) and time_handler != null and profile.stop_duration > 0.0:
+	var allow_accent := true
+	if feedback.cue_id == &"weapon_impact" and profile.is_major():
+		allow_accent = not feedback.correlation_key.is_empty() and not _impact_accents.has(feedback.correlation_key)
+		if allow_accent:
+			_impact_accents[feedback.correlation_key] = true
+			if _impact_accents.size() > 256:
+				_impact_accents.erase(_impact_accents.keys()[0])
+	if allow_accent and (all_channels or bool(channels.get(&"time", false))) and time_handler != null and profile.stop_duration > 0.0:
 		acted = time_handler.request_stop(profile.stop_duration, profile.stop_scale, feedback.correlation_key) or acted
-	if (all_channels or bool(channels.get(&"camera", false))) and camera_handler != null and profile.camera_trauma > 0.0:
+	if allow_accent and (all_channels or bool(channels.get(&"camera", false))) and camera_handler != null and profile.camera_trauma > 0.0:
 		acted = camera_handler.apply(profile.camera_trauma * clampf(feedback.potency, 0.25, 1.0), feedback.correlation_key) or acted
 	if (all_channels or bool(channels.get(&"vfx", false))) and vfx_handler != null:
 		acted = vfx_handler.play(feedback, profile) or acted
+	if feedback.cue_id == &"weapon_impact" and (all_channels or bool(channels.get(&"target", false))) and target_handler != null:
+		acted = target_handler.play(feedback) or acted
 	_remember(feedback.cue_id)
 	_handled += 1
 	return acted
 
 func bind_world(world: Node3D) -> void:
+	if damage_number_handler != null:
+		damage_number_handler.bind(world)
 	if vfx_handler != null:
 		vfx_handler.bind(world)
 
@@ -93,6 +116,10 @@ func bind_camera(rig: CameraRig) -> void:
 
 func set_accessibility(reduced_motion: bool, flash_strength: float) -> void:
 	_reduced_motion = reduced_motion
+	if damage_number_handler != null:
+		damage_number_handler.set_accessibility(reduced_motion, flash_strength)
+	if target_handler != null:
+		target_handler.set_accessibility(reduced_motion, flash_strength)
 	for link in _enemy_links.values():
 		_apply_bridge_motion(link[&"enemy"])
 	if camera_handler != null:
@@ -171,8 +198,13 @@ func bind_run(run: Node) -> void:
 
 func clear_level() -> void:
 	_generation += 1
+	if damage_number_handler != null:
+		damage_number_handler.clear_level()
+	if target_handler != null:
+		target_handler.clear_level()
 	_unlink_enemies()
 	_executed_until.clear()
+	_impact_accents.clear()
 	if attack_observer != null:
 		attack_observer.clear()
 	if vfx_handler != null:
@@ -181,6 +213,8 @@ func clear_level() -> void:
 		time_handler.clear()
 
 func _exit_tree() -> void:
+	if damage_number_handler != null:
+		damage_number_handler.clear_level()
 	_unbind_combat()
 	_unbind_style()
 	_unbind_encounter()
@@ -200,6 +234,8 @@ func _combat_links() -> Array:
 		[&"dash_used", _on_dash_used],
 		[&"weapon_switched", _on_weapon_switched],
 		[&"enemy_killed", _on_enemy_killed],
+		[&"area_attack_started", _on_area_attack_started],
+		[&"area_attack_ended", _on_area_attack_ended],
 	]
 
 func _unbind_combat() -> void:
@@ -211,10 +247,25 @@ func _unbind_combat() -> void:
 			_events.disconnect(pair[0], pair[1])
 	_events = null
 
+func _on_area_attack_started(field: HitboxProxy, radius: float, seconds: float) -> void:
+	if not is_instance_valid(field):
+		return
+	var feedback := _new_request(&"storm_cut_field")
+	feedback.source = field.owner_combatant
+	feedback.weapon_id = field.weapon_id
+	feedback.correlation_key = field.get("cast_key")
+	feedback.set_world_transform(field.global_transform)
+	feedback.visual = {&"size": radius, &"lifetime": seconds}
+	request(feedback, {&"vfx": true})
+
+func _on_area_attack_ended(cast_key: StringName) -> void:
+	if vfx_handler != null:
+		vfx_handler.release(cast_key)
+
 # Signal arguments are Variants so a stale (freed) reference reaches validation
 # instead of failing the call: Object-typed parameters reject freed instances.
 func _on_hit_landed(hit: Variant, target: Variant) -> void:
-	if not hit is HitData or (hit as HitData).feedback_cue_id.is_empty() or not _live(target):
+	if not hit is HitData or not _live(target):
 		return
 	# A hit on the player is player damage; damage_taken drives that feedback.
 	if target.has_method(&"get_battery_meter"):
@@ -222,6 +273,10 @@ func _on_hit_landed(hit: Variant, target: Variant) -> void:
 	if _recently_executed(target):
 		return
 	hit = hit as HitData
+	if damage_number_handler != null:
+		damage_number_handler.play(hit, target)
+	if hit.feedback_cue_id.is_empty():
+		return
 	if hit.reaction_outcome == &"defeated":
 		_request_defeat(hit, target)
 	# Closed armor still shows the damage, but never the move's flourish.
@@ -232,6 +287,8 @@ func _on_hit_landed(hit: Variant, target: Variant) -> void:
 	feedback.weapon_id = hit.weapon_id
 	feedback.potency = hit.potency
 	feedback.correlation_key = hit.feedback_burst_id
+	if hit.reaction_outcome != &"resisted" and weapon_impact_tuning != null and weapon_impact_tuning.supports(hit):
+		weapon_impact_tuning.configure(feedback, hit)
 	request(feedback)
 
 func _on_enemy_killed(_target: Variant, _hit: Variant) -> void:

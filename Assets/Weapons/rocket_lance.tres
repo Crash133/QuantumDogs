@@ -12,9 +12,13 @@
 [ext_resource type="Script" uid="uid://cwtm3r2hk4whv" path="res://Scripts/Combat/hitbox_profile.gd" id="hp_script"]
 [ext_resource type="PackedScene" uid="uid://bqgixi31gejoa" path="res://Assets/Objects/LaceGame.glb" id="rig_scene"]
 [ext_resource type="Script" uid="uid://co75ynll48mu8" path="res://Scripts/Combat/weapon_poses.gd" id="wp_script"]
+[ext_resource type="Script" path="res://Scripts/Combat/committed_attack_movement.gd" id="commit_script"]
 
 [sub_resource type="Resource" id="GatherThrowAbility_ghost_drill"]
 script = ExtResource("gt_script")
+
+[sub_resource type="Resource" id="CommittedLunge"]
+script = ExtResource("commit_script")
 
 [sub_resource type="Resource" id="Resource_b7efc"]
 script = ExtResource("5_1mcwr")
@@ -144,6 +148,7 @@ end_tick = 35
 [sub_resource type="Resource" id="Resource_5rh8p"]
 script = ExtResource("3_10vfc")
 profile = &"circle"
+local_pose = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.9)
 active_windows = Array[Vector2i]([Vector2i(9, 24)])
 active_ticks = Vector2i(9, 24)
 survive_transition = true
@@ -339,7 +344,8 @@ end_tick = 35
 
 [sub_resource type="Resource" id="Resource_a5sms"]
 script = ExtResource("3_10vfc")
-profile = &"primary"
+profile = &"rear_strike"
+local_pose = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.45)
 active_windows = Array[Vector2i]([Vector2i(9, 24)])
 active_ticks = Vector2i(9, 24)
 survive_transition = true
@@ -351,7 +357,7 @@ heat = 20.0
 [sub_resource type="Resource" id="Resource_sjtcp"]
 script = ExtResource("1_h6mnw")
 id = &"Behind Stab"
-display_name = "Behind Stab"
+display_name = "Rear Butt-Strike"
 animation = &"behind_stab"
 duration_ticks = 36
 clip_end_seconds = 0.45
@@ -387,6 +393,7 @@ input_window = Vector2i(12, 31)
 [sub_resource type="Resource" id="Resource_lxxwo"]
 script = ExtResource("3_10vfc")
 profile = &"circle"
+local_pose = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.9)
 active_windows = Array[Vector2i]([Vector2i(9, 24)])
 active_ticks = Vector2i(9, 24)
 survive_transition = true
@@ -431,9 +438,15 @@ nodes = Array[ExtResource("1_h6mnw")]([SubResource("Resource_igr8g"), SubResourc
 [sub_resource type="Resource" id="HitboxProfile_circle"]
 script = ExtResource("hp_script")
 shape = 4
-radius = 2.5
-thickness = 0.4
+radius = 1.45
+thickness = 1.45
 height = 1.0
+
+[sub_resource type="Resource" id="HitboxProfile_rear_strike"]
+script = ExtResource("hp_script")
+shape = 1
+radius = 0.3
+length = 0.6
 
 [sub_resource type="Resource" id="HitboxProfile_fire"]
 script = ExtResource("hp_script")
@@ -468,7 +481,8 @@ graph = SubResource("Resource_rjx8b")
 hitbox_profiles = Dictionary[StringName, ExtResource("hp_script")]({
 &"circle": SubResource("HitboxProfile_circle"),
 &"fire": SubResource("HitboxProfile_fire"),
-&"primary": SubResource("HitboxProfile_primary")
+&"primary": SubResource("HitboxProfile_primary"),
+&"rear_strike": SubResource("HitboxProfile_rear_strike")
 })
 character_scene = ExtResource("rig_scene")
 character_weapon_bone = &"DEF-hand.L"
@@ -494,4 +508,4 @@ poses = SubResource("WeaponPoses_placeholder")
 fallback_animation = &"LanceLight1"
 trace_core_color = Color(0.78, 0.987, 1, 1)
 trace_edge_color = Color(0.1, 0.946, 1, 1)
-abilities = Array[ExtResource("ab_script")]([SubResource("GatherThrowAbility_ghost_drill")])
+abilities = Array[ExtResource("ab_script")]([SubResource("GatherThrowAbility_ghost_drill"), SubResource("CommittedLunge")])

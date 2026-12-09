@@ -48,3 +48,6 @@ func movement_intent(_actor_position: Vector3, _delta: float) -> Dictionary:
 ## Explicit combo cancellation (dash, jump, block, execution) stops optional movement ownership.
 func cancel_movement() -> void:
 	pass
+
+func allows_attack_movement() -> bool:
+	return false

@@ -17,3 +17,5 @@ signal heat_changed(owner: Object, value: float, maximum: float)
 signal battery_changed(value: float, maximum: float)
 signal staggered(owner: Object, duration_ticks: int)
 signal player_died
+signal area_attack_started(field: HitboxProxy, radius: float, seconds: float)
+signal area_attack_ended(cast_key: StringName)

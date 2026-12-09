@@ -15,6 +15,11 @@
 [ext_resource type="Script" uid="uid://cviylp6htxva6" path="res://Scripts/Combat/weapon_rig_calibration.gd" id="rig_calibration_script"]
 [ext_resource type="Script" uid="uid://co75ynll48mu8" path="res://Scripts/Combat/weapon_poses.gd" id="wp_script"]
 
+[ext_resource type="Script" path="res://Scripts/Combat/storm_cut_ability.gd" id="storm_script"]
+
+[sub_resource type="Resource" id="StormCutAbility_field"]
+script = ExtResource("storm_script")
+
 [sub_resource type="Resource" id="ChargedProjectileAbility_plasma"]
 script = ExtResource("cp_script")
 
@@ -168,6 +173,7 @@ end_tick = 31
 [sub_resource type="Resource" id="Resource_s50gx"]
 script = ExtResource("3_18wm2")
 profile = &"primary"
+melee_contact_enabled = false
 active_windows = Array[Vector2i]([Vector2i(10, 19)])
 active_ticks = Vector2i(10, 19)
 survive_transition = true
@@ -177,19 +183,26 @@ stun_ticks = 24
 heat = 20.0
 knockback = Vector3(0, 0, -1.5)
 feedback_cue_id = &"heavy_hit"
+interrupts_armor = true
+
+[sub_resource type="Resource" id="Jump_OverheadStorm"]
+script = ExtResource("7_ri1yn")
+action = 3
+start_tick = 10
+end_tick = 31
 
 [sub_resource type="Resource" id="Resource_j0ij8"]
 script = ExtResource("1_tax1h")
 id = &"Up Slash"
-display_name = "Up Slash"
+display_name = "Overhead Storm"
 animation = &"up_slash"
 duration_ticks = 32
-lunge_distance = 0.42
+lunge_distance = 0.0
 clip_start_seconds = 0.583
 clip_end_seconds = 0.958
 input_window = Vector2i(12, 29)
 switch_window = Vector2i(19, 30)
-cancel_windows = Array[ExtResource("7_ri1yn")]([SubResource("Resource_0dufj"), SubResource("Resource_mqiwo"), SubResource("Resource_26238")])
+cancel_windows = Array[ExtResource("7_ri1yn")]([SubResource("Resource_0dufj"), SubResource("Resource_mqiwo"), SubResource("Resource_26238"), SubResource("Jump_OverheadStorm")])
 hit_specs = Array[ExtResource("3_18wm2")]([SubResource("Resource_s50gx")])
 magnetism = 0.35
 suspends_gravity = true
@@ -285,7 +298,7 @@ id = &"Swipe Rise"
 display_name = "Swipe Rise"
 animation = &"swipe_rise"
 duration_ticks = 34
-lunge_distance = 0.48
+lunge_distance = 0.0
 clip_start_seconds = 0.067
 clip_end_seconds = 1.067
 input_window = Vector2i(13, 31)
@@ -376,6 +389,7 @@ input_window = Vector2i(15, 32)
 [sub_resource type="Resource" id="Resource_qaryr"]
 script = ExtResource("3_18wm2")
 profile = &"primary"
+melee_contact_enabled = false
 active_windows = Array[Vector2i]([Vector2i(12, 21)])
 active_ticks = Vector2i(12, 21)
 survive_transition = true
@@ -388,18 +402,24 @@ reaction_kind = &"pushback"
 interrupts_armor = true
 feedback_cue_id = &"finisher"
 
+[sub_resource type="Resource" id="Jump_Resource_kmlsu"]
+script = ExtResource("7_ri1yn")
+action = 3
+start_tick = 12
+end_tick = 34
+
 [sub_resource type="Resource" id="Resource_kmlsu"]
 script = ExtResource("1_tax1h")
 id = &"Storm@Pass"
 display_name = "Storm"
 animation = &"storm_pass"
 duration_ticks = 35
-lunge_distance = 0.48
+lunge_distance = 0.0
 clip_start_seconds = 0.608
 clip_end_seconds = 1.608
 input_window = Vector2i(15, 32)
 switch_window = Vector2i(21, 33)
-cancel_windows = Array[ExtResource("7_ri1yn")]([SubResource("Resource_urnne"), SubResource("Resource_6cupv"), SubResource("Resource_5fdw0")])
+cancel_windows = Array[ExtResource("7_ri1yn")]([SubResource("Resource_urnne"), SubResource("Resource_6cupv"), SubResource("Resource_5fdw0"), SubResource("Jump_Resource_kmlsu")])
 edges = Array[ExtResource("2_uc5xs")]([SubResource("Resource_lu2w0")])
 hit_specs = Array[ExtResource("3_18wm2")]([SubResource("Resource_qaryr")])
 magnetism = 0.35
@@ -472,6 +492,7 @@ end_tick = 37
 [sub_resource type="Resource" id="Resource_oqg12"]
 script = ExtResource("3_18wm2")
 profile = &"primary"
+melee_contact_enabled = false
 active_windows = Array[Vector2i]([Vector2i(14, 23)])
 active_ticks = Vector2i(14, 23)
 survive_transition = true
@@ -484,18 +505,24 @@ reaction_kind = &"slam"
 interrupts_armor = true
 feedback_cue_id = &"finisher"
 
+[sub_resource type="Resource" id="Jump_Resource_0ywue"]
+script = ExtResource("7_ri1yn")
+action = 3
+start_tick = 14
+end_tick = 37
+
 [sub_resource type="Resource" id="Resource_0ywue"]
 script = ExtResource("1_tax1h")
 id = &"Storm@L-Sweep"
 display_name = "Storm"
 animation = &"storm_l_sweep"
 duration_ticks = 38
-lunge_distance = 0.58
+lunge_distance = 0.0
 clip_start_seconds = 0.608
 clip_end_seconds = 1.608
 input_window = Vector2i(17, 35)
 switch_window = Vector2i(23, 36)
-cancel_windows = Array[ExtResource("7_ri1yn")]([SubResource("Resource_2hga1"), SubResource("Resource_4xjf0"), SubResource("Resource_66nsk")])
+cancel_windows = Array[ExtResource("7_ri1yn")]([SubResource("Resource_2hga1"), SubResource("Resource_4xjf0"), SubResource("Resource_66nsk"), SubResource("Jump_Resource_0ywue")])
 hit_specs = Array[ExtResource("3_18wm2")]([SubResource("Resource_oqg12")])
 magnetism = 0.35
 suspends_gravity = true
@@ -522,7 +549,6 @@ script = ExtResource("hp_script")
 shape = 1
 radius = 0.6
 length = 1.8
-
 [sub_resource type="Resource" id="WeaponPoses_main"]
 script = ExtResource("wp_script")
 idle = &"SaberIdle"
@@ -574,4 +600,4 @@ poses = SubResource("WeaponPoses_main")
 fallback_animation = &"SaberLight1"
 trace_core_color = Color(0.969, 0.78, 1, 1)
 trace_edge_color = Color(0.874, 0.1, 1, 1)
-abilities = Array[ExtResource("ab_script")]([SubResource("ChargedProjectileAbility_plasma")])
+abilities = Array[ExtResource("ab_script")]([SubResource("ChargedProjectileAbility_plasma"), SubResource("StormCutAbility_field")])

@@ -21,6 +21,9 @@ enum HitPolicy {
 ## pushback, launch, air_hold, knockdown, slam or defeated. Presentation reads it.
 var reaction_outcome: StringName = &"none"
 var reaction_direction: Vector3 = Vector3.ZERO
+## Resolved ballistic throw parameters; zero for ordinary reactions.
+var throw_gravity: float = 0.0
+var throw_seconds: float = 0.0
 var source: Object
 var weapon_id: StringName
 ## Admitted melee input that created the attack, empty for non-melee hits.

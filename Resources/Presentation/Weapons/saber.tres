@@ -14,7 +14,8 @@ potency = 0.5
 script = ExtResource("1_profile")
 weapon_id = &"saber"
 move_id = &"Up Slash"
-variant_id = &"saber/up_slash"
+variant_id = &"saber/storm"
+trail_cue = &""
 potency = 0.7
 
 [sub_resource type="Resource" id="Profile_2"]
@@ -22,6 +23,7 @@ script = ExtResource("1_profile")
 weapon_id = &"saber"
 move_id = &"Storm@Pass"
 variant_id = &"saber/storm"
+trail_cue = &""
 potency = 0.8
 
 [sub_resource type="Resource" id="Profile_3"]
@@ -29,6 +31,7 @@ script = ExtResource("1_profile")
 weapon_id = &"saber"
 move_id = &"Storm@L-Sweep"
 variant_id = &"saber/storm"
+trail_cue = &""
 potency = 0.8
 
 [resource]

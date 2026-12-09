@@ -144,7 +144,7 @@ func _physics_process_body(_delta: float) -> void:
 	for proxy in _node_hitboxes:
 		var spec := proxy.hit_spec
 		var pose_available := _update_proxy_pose(proxy)
-		var should_be_active := pose_available and spec.is_active_at_tick(node_tick)
+		var should_be_active := spec.melee_contact_enabled and pose_available and spec.is_active_at_tick(node_tick)
 		if should_be_active and not proxy.is_active:
 			var weapon := controller.combo.weapon as WeaponData
 			var serial: int = controller.combo.attack_serial
@@ -185,13 +185,7 @@ func _update_proxy_pose(proxy: HitboxProxy) -> bool:
 			return false
 	var actor_pose := Transform3D.IDENTITY
 	if spec.placement == HitSpec.Placement.ACTOR:
-		var direction := controller.attack_direction.normalized()
-		if direction.is_zero_approx():
-			direction = Vector3.FORWARD
-		var up := Vector3.FORWARD if absf(direction.dot(Vector3.UP)) > 0.999 else Vector3.UP
-		# Attacks start at the attacker's chest; forward reach stays world-unit tuning.
-		var chest := Vector3.UP * ((combatant as Player).body_scale if combatant is Player else 1.0)
-		actor_pose = Transform3D(Basis.looking_at(direction, up), combatant.global_position + chest + direction * 0.9)
+		actor_pose = actor_attack_pose(combatant as Node3D, controller.attack_direction)
 	var placement := resolve_placement_pose(spec, actor_pose, marker)
 	if not bool(placement[&"available"]):
 		return false
@@ -201,8 +195,19 @@ func _update_proxy_pose(proxy: HitboxProxy) -> bool:
 	manager.set_hitbox_transform(proxy.hitbox_id, proxy.global_transform)
 	return true
 
-## Resolve world placement while stripping art scale before offsets and native
-## world-unit dimensions are applied. A missing marker fails closed.
+## Original actor-relative attack frame, also used for forward plasma flights
+## when a melee contact instead follows an independently rotating blade marker.
+static func actor_attack_pose(actor: Node3D, attack_direction: Vector3) -> Transform3D:
+	var direction := attack_direction.normalized()
+	if direction.is_zero_approx():
+		direction = Vector3.FORWARD
+	var up := Vector3.FORWARD if absf(direction.dot(Vector3.UP)) > 0.999 else Vector3.UP
+	var chest := Vector3.UP * ((actor as Player).body_scale if actor is Player else 1.0)
+	var origin := actor.global_position if actor.is_inside_tree() else actor.position
+	return Transform3D(Basis.looking_at(direction, up), origin + chest + direction * 0.9)
+
+## Strip art scale before applying world-unit offsets and dimensions. A missing
+## weapon marker fails closed; it never falls back to an actor-centered contact.
 static func resolve_placement_pose(spec: HitSpec, actor_pose: Transform3D, marker: Node3D = null) -> Dictionary:
 	if spec == null:
 		return {&"available": false, &"transform": Transform3D.IDENTITY}
@@ -215,6 +220,34 @@ static func resolve_placement_pose(spec: HitSpec, actor_pose: Transform3D, marke
 		base = Transform3D(actor_pose.basis.orthonormalized(), actor_pose.origin)
 	var evaluated := base * spec.local_pose
 	return {&"available": true, &"transform": Transform3D(evaluated.basis.orthonormalized(), evaluated.origin)}
+
+## Explicit teardown for sandbox resets. Ordinary combo cancellation retains
+## its authored lingering contacts; callers cancel the combo before flushing.
+func clear_attacks() -> void:
+	if is_instance_valid(abilities):
+		abilities.clear_persistent_attacks()
+	for child in get_children():
+		if not child is HitboxProxy:
+			continue
+		var proxy := child as HitboxProxy
+		var key: StringName = _active_swing_keys.get(proxy.hitbox_id, &"")
+		if not key.is_empty():
+			swing_ended.emit(key)
+		proxy.set_active(false)
+		if manager != null and proxy.hitbox_id >= 0:
+			manager.discard_hitbox_trails(proxy.hitbox_id)
+			manager.unregister_hitbox_proxy(proxy)
+			proxy.hitbox_id = -1
+		proxy.queue_free()
+	hitbox = null
+	_node_hitboxes.clear()
+	_retired.clear()
+	_active_swing_keys.clear()
+	_last_refresh_ticks.clear()
+	_active_node = null
+	_attack_serial = -1
+	if abilities != null and is_instance_valid(abilities.context.projectile_pool):
+		abilities.context.projectile_pool.clear()
 
 func _retire_node_hitboxes() -> void:
 	var handoff := _active_node != null and controller != null and controller.combo.current_node != null
@@ -259,6 +292,10 @@ func _configure_spec(hitbox: HitboxProxy, spec: HitSpec) -> void:
 	hitbox.feedback_burst_id = burst_id(combatant, controller.combo.attack_serial)
 	hitbox.weapon_id = controller.combo.weapon.id
 	hitbox.melee_action = controller.combo.admitted_input
+	hitbox.move_id = controller.combo.current_node.id if controller.combo.current_node != null else &""
+	hitbox.has_reaction_basis = spec.placement == HitSpec.Placement.WEAPON_MARKER and combatant is Node3D
+	if hitbox.has_reaction_basis:
+		hitbox.reaction_basis = actor_attack_pose(combatant as Node3D, controller.attack_direction).basis
 	var profile: HitboxProfile = controller.combo.weapon.hitbox_profiles.get(spec.profile)
 	if profile != null:
 		var native := profile.to_native()

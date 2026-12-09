@@ -3,6 +3,7 @@ render_mode blend_mix, unshaded;
 
 uniform bool use_billboard;
 uniform float height;
+uniform float damage_height = 1.0;
 uniform float alp;
 uniform vec3 fill_color;
 uniform sampler2D albedo_texture : source_color;
@@ -30,7 +31,8 @@ void fragment() {
     ALBEDO = tex.rgb;
     ALPHA = tex.a;
 	
-	float h = 0.055 + height * (0.9 - 0.055);
+	float h = 0.055 + clamp(height, 0.0, 1.0) * (0.9 - 0.055);
+	float damage_h = 0.055 + clamp(damage_height, 0.0, 1.0) * (0.9 - 0.055);
 	
 	float x = UV.x;
 
@@ -41,9 +43,12 @@ void fragment() {
 	float wave = zigzag * 0.025 + ripple;
 
 	float wave_height = h + wave;
+	float damage_wave_height = damage_h + wave;
 
     if (1.0 - UV.y < wave_height && length(tex.rgb) > 0.5) {
         ALBEDO = fill_color;
+    } else if (1.0 - UV.y < damage_wave_height && length(tex.rgb) > 0.5) {
+        ALBEDO = vec3(1.0);
     }
 	
 	ALPHA *= alp;

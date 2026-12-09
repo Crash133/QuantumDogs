@@ -44,6 +44,11 @@ func spawn(data: CombatProjectileData, pose: Transform3D, source: Node, weapon_i
 func allocated_count() -> int:
 	return _flights.size()
 
+## Explicit arena reset: retire live flights before replacing targets.
+func clear() -> void:
+	for flight in _flights:
+		flight.recycle()
+
 func active_count() -> int:
 	var count := 0
 	for flight in _flights:

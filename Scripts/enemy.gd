@@ -277,7 +277,7 @@ func take_hit(hit: HitData) -> void:
 		heat_meter.add_heat(hit.heat)
 	if not is_alive():
 		return
-	var drops := flying and hit.damage > 0.0
+	var drops := flying and hit.damage > 0.0 and hit.reaction_kind != &"none"
 	if drops:
 		flying = false # A hit drone drops out of the air at once and stays grounded.
 	if reactions == null:
@@ -286,7 +286,8 @@ func take_hit(hit: HitData) -> void:
 	if drops:
 		_recover_flight = true
 		_rising = false
-		reactions.begin_drop(tuning.drone_downed_seconds)
+		if hit.reaction_outcome not in [&"overhead_throw", &"slam"]:
+			reactions.begin_drop(tuning.drone_downed_seconds)
 	if reactions.blocks_actions():
 		_cancel_role_attack()
 

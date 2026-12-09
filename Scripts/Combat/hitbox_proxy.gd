@@ -6,6 +6,12 @@ var hitbox_id: int = -1
 var weapon_id: StringName
 ## Admitted ComboEdge input captured for this proxy's attack lifetime.
 var melee_action: StringName = &""
+## Authored move captured once; independent of the per-swing dedupe key.
+var move_id: StringName = &""
+## Melee marker geometry can rotate independently of its committed reaction frame.
+var has_reaction_basis: bool = false
+var reaction_basis: Basis = Basis.IDENTITY
+var radial_reaction: bool = false
 ## Identifies one attacker's one move (attacker id + attack serial); Game Feel dedupes on it.
 var feedback_burst_id: StringName
 @export_flags_3d_physics var collision_mask: int = 1

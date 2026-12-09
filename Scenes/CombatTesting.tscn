@@ -1,0 +1,114 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Combat/combat_testing.gd" id="1_cm5ub"]
+[ext_resource type="PackedScene" path="res://Scenes/Enemies/CommonEnemy.tscn" id="2_yei5e"]
+[ext_resource type="PackedScene" path="res://Scenes/Enemies/EliteEnemy.tscn" id="3_3xw5v"]
+[ext_resource type="PackedScene" path="res://Scenes/Enemies/FlyingEnemy.tscn" id="4_u25yq"]
+[ext_resource type="Script" path="res://Scripts/Combat/hit_manager_node.gd" id="5_5m6v3"]
+[ext_resource type="PackedScene" path="res://Scenes/Combat/CombatTimeDomains.tscn" id="6_ferjc"]
+[ext_resource type="Script" path="res://Scripts/Combat/combat_time_domains.gd" id="7_kvspx"]
+[ext_resource type="PackedScene" path="res://Scenes/Rendering/CombatLightRig.tscn" id="8_cltso"]
+[ext_resource type="PackedScene" path="res://Scenes/GameFeel/FeedbackDirector.tscn" id="9_hryna"]
+[ext_resource type="Script" path="res://Scripts/GameFeel/feedback_director.gd" id="10_5j0ob"]
+[ext_resource type="Resource" path="res://Resources/GameFeel/catalog.tres" id="11_3udg5"]
+[ext_resource type="Resource" path="res://Resources/Presentation/Weapons/combat_attacks.tres" id="12_i37h7"]
+[ext_resource type="PackedScene" path="res://Scenes/Components/Player.tscn" id="13_y8bgo"]
+[ext_resource type="Script" path="res://Scripts/Player/character.gd" id="14_8ygff"]
+[ext_resource type="PackedScene" path="res://Scenes/Components/CameraRig.tscn" id="15_tux7g"]
+[ext_resource type="Script" path="res://Scripts/CameraRig/rig.gd" id="16_ogbet"]
+
+[sub_resource type="BoxShape3D" id="FloorShape"]
+size = Vector3(40, 1, 40)
+
+[sub_resource type="StandardMaterial3D" id="FloorMaterial"]
+albedo_color = Color(0.16, 0.17, 0.19, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="FloorMesh"]
+material = SubResource("FloorMaterial")
+size = Vector3(40, 1, 40)
+
+[sub_resource type="BoxShape3D" id="WallShape"]
+size = Vector3(40, 4, 1)
+
+[sub_resource type="StandardMaterial3D" id="WallMaterial"]
+albedo_color = Color(0.26, 0.2, 0.34, 1)
+roughness = 0.7
+
+[sub_resource type="BoxMesh" id="WallMesh"]
+material = SubResource("WallMaterial")
+size = Vector3(40, 4, 1)
+
+[node name="CombatTesting" type="Node3D" unique_id=440487670 node_paths=PackedStringArray("hit_manager", "player", "camera_rig", "feedback", "enemies_root", "anchors_root")]
+script = ExtResource("1_cm5ub")
+hit_manager = NodePath("HitManager")
+player = NodePath("Player")
+camera_rig = NodePath("CameraRig")
+feedback = NodePath("FeedbackDirector")
+enemies_root = NodePath("Enemies")
+anchors_root = NodePath("Anchors")
+common_scene = ExtResource("2_yei5e")
+elite_scene = ExtResource("3_3xw5v")
+drone_scene = ExtResource("4_u25yq")
+test_health_override = 5000.0
+
+[node name="HitManager" type="Node" parent="." unique_id=1864991764]
+script = ExtResource("5_5m6v3")
+
+[node name="CombatTimeDomains" type="Node" parent="." unique_id=1180067888 instance=ExtResource("6_ferjc")]
+script = ExtResource("7_kvspx")
+
+[node name="CombatLightRig" type="Node3D" parent="." unique_id=1967515604 instance=ExtResource("8_cltso")]
+
+[node name="FeedbackDirector" type="Node" parent="." unique_id=83523116 node_paths=PackedStringArray("time_handler", "camera_handler", "vfx_handler", "attack_observer") instance=ExtResource("9_hryna")]
+script = ExtResource("10_5j0ob")
+catalog = ExtResource("11_3udg5")
+attack_catalog = ExtResource("12_i37h7")
+time_handler = NodePath("TimeHandler")
+camera_handler = NodePath("CameraHandler")
+vfx_handler = NodePath("VfxHandler")
+attack_observer = NodePath("AttackObserver")
+
+[node name="Floor" type="StaticBody3D" parent="." unique_id=1123080028]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Floor" unique_id=86698032]
+shape = SubResource("FloorShape")
+
+[node name="FloorMesh" type="MeshInstance3D" parent="Floor" unique_id=71355528]
+mesh = SubResource("FloorMesh")
+
+[node name="WallNorth" type="StaticBody3D" parent="." unique_id=2074858119]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -8)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="WallNorth" unique_id=1645137477]
+shape = SubResource("WallShape")
+
+[node name="WallMesh" type="MeshInstance3D" parent="WallNorth" unique_id=1904204162]
+mesh = SubResource("WallMesh")
+
+[node name="Player" type="CharacterBody3D" parent="." unique_id=1012664117 node_paths=PackedStringArray("camera_rig") instance=ExtResource("13_y8bgo")]
+script = ExtResource("14_8ygff")
+camera_rig = NodePath("../CameraRig")
+
+[node name="OrbitPoint" type="Marker3D" parent="Player" unique_id=1405616883]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+
+[node name="CameraRig" type="Node3D" parent="." unique_id=1682137298 node_paths=PackedStringArray("orbit_point") instance=ExtResource("15_tux7g")]
+script = ExtResource("16_ogbet")
+orbit_point = NodePath("../Player/OrbitPoint")
+
+[node name="Enemies" type="Node3D" parent="." unique_id=550393072]
+
+[node name="Anchors" type="Node3D" parent="." unique_id=1201291348]
+
+[node name="PlayerStart" type="Marker3D" parent="Anchors" unique_id=1239007999]
+
+[node name="ChainAnchor" type="Marker3D" parent="Anchors" unique_id=2063621346]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, -2.5)
+
+[node name="CrowdAnchor" type="Marker3D" parent="Anchors" unique_id=1902202628]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1)
+
+[node name="EliteAnchor" type="Marker3D" parent="Anchors" unique_id=1524478910]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.2)

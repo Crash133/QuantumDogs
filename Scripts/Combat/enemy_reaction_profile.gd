@@ -15,6 +15,9 @@ extends Resource
 ## Downward speed of a slam until it lands.
 @export_range(0.0, 50.0, 0.1, "suffix:m/s") var slam_speed: float = 10.0
 
+## Permanent throw immunity is separate from whether armor is currently open.
+@export var can_be_thrown: bool = true
+
 @export_group("Elite armor")
 ## Closed armor rejects flinch, launch, knockdown, air hold and displacement
 ## (never damage or heat). Only the elite profile enables it.

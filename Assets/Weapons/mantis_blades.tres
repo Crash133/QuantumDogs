@@ -12,9 +12,13 @@
 [ext_resource type="Script" uid="uid://c1r1axg0fosky" path="res://Scripts/Combat/mantis_signature_lunge.gd" id="msl_script"]
 [ext_resource type="PackedScene" uid="uid://bqgixi31gejoa" path="res://Assets/Objects/LaceGame.glb" id="rig_scene"]
 [ext_resource type="Script" uid="uid://co75ynll48mu8" path="res://Scripts/Combat/weapon_poses.gd" id="wp_script"]
+[ext_resource type="Script" path="res://Scripts/Combat/mantis_ram.gd" id="ram_script"]
 
 [sub_resource type="Resource" id="MantisSignatureLunge"]
 script = ExtResource("msl_script")
+
+[sub_resource type="Resource" id="MantisRam"]
+script = ExtResource("ram_script")
 
 [sub_resource type="Resource" id="Resource_46jji"]
 script = ExtResource("5_sqh4s")
@@ -246,6 +250,8 @@ refresh_ticks = PackedInt32Array()
 damage = 10.0
 stun_ticks = 8
 heat = 20.0
+reaction_kind = &"pushback"
+knockback = Vector3(0, 0, -4)
 
 [sub_resource type="Resource" id="Resource_dtlmj"]
 script = ExtResource("1_0jvkm")
@@ -340,6 +346,7 @@ refresh_ticks = PackedInt32Array()
 damage = 10.0
 stun_ticks = 8
 heat = 20.0
+reaction_kind = &"overhead_throw"
 
 [sub_resource type="Resource" id="Resource_2bby4"]
 script = ExtResource("1_0jvkm")
@@ -533,4 +540,4 @@ poses = SubResource("WeaponPoses_placeholder")
 fallback_animation = &"MantisLight1"
 trace_core_color = Color(1, 0.78, 0.846, 1)
 trace_edge_color = Color(1, 0.1, 0.37, 1)
-abilities = Array[ExtResource("ab_script")]([SubResource("MantisSignatureLunge")])
+abilities = Array[ExtResource("ab_script")]([SubResource("MantisSignatureLunge"), SubResource("MantisRam")])

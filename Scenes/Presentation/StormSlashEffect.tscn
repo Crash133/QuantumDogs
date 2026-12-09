@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Presentation/storm_slash_effect.gd" id="1_q0q4g"]
+
+[node name="StormSlashEffect" type="Node3D" unique_id=1227474308]
+script = ExtResource("1_q0q4g")
+core_color = Color(1, 0.92, 1, 1)
+edge_color = Color(0.65, 0.12, 1, 1)
+opacity = 0.7
+size = 1.6
+width = 0.065
+lifetime = 0.6

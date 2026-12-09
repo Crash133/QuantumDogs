@@ -47,6 +47,7 @@ func refresh_build_context() -> void:
 
 ## A new level starts every weapon special from scratch (e.g. Saber plasma charge).
 func reset_for_level() -> void:
+	clear_persistent_attacks()
 	_unequip()
 	_equip(context.controller.combo.weapon if context.controller != null else null)
 
@@ -133,6 +134,30 @@ func signature_lunge_intent(actor_position: Vector3, delta: float) -> Dictionary
 func _on_combo_cancelled() -> void:
 	for runtime in runtimes:
 		runtime.cancel_movement()
+
+func allows_attack_movement() -> bool:
+	for runtime in runtimes:
+		if runtime.allows_attack_movement():
+			return true
+	return false
+
+func spawn_persistent_attack(field: HitboxProxy) -> void:
+	var fields := active_attack_fields()
+	if fields.size() >= 8:
+		fields[0].release()
+	field.set_meta(&"persistent_attack_field", true)
+	add_child(field)
+
+func active_attack_fields() -> Array[HitboxProxy]:
+	var fields: Array[HitboxProxy] = []
+	for child in get_children():
+		if child is HitboxProxy and child.has_meta(&"persistent_attack_field") and not child.is_queued_for_deletion():
+			fields.append(child)
+	return fields
+
+func clear_persistent_attacks() -> void:
+	for field in active_attack_fields():
+		field.release()
 
 func _exit_tree() -> void:
 	if is_instance_valid(_events):

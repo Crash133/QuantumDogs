@@ -2,7 +2,7 @@
 class_name ChargedProjectileAbility
 extends WeaponAbility
 
-## Started attacks fill an invisible gauge (separate from Player Heat). Once
+## Confirmed damaging hits fill an invisible gauge (separate from Player Heat). Once
 ## full, the weapon stays charged until unequipped and every attack emits one
 ## piercing flight on its earliest active HitSpec, copying that HitSpec, with a
 ## hit set independent of the blade.
@@ -33,10 +33,14 @@ class Runtime extends WeaponAbilityRuntime:
 		return _charged
 
 	func attack_started(_node: ComboNode) -> void:
+		_armed = _charged
+
+	func hit_landed(hit: HitData, _target: Object) -> void:
+		if hit == null or not is_finite(hit.damage) or hit.damage <= 0.0:
+			return
 		if not _charged:
 			_count += 1
 			_charged = _count >= maxi(1, (ability as ChargedProjectileAbility).attacks_to_charge)
-		_armed = _charged
 
 	func tick(node: ComboNode, node_tick: int, hitboxes: Array[HitboxProxy]) -> void:
 		if not _armed or node == null:
@@ -56,6 +60,9 @@ class Runtime extends WeaponAbilityRuntime:
 		data.profile_size = Vector3.ONE * config.projectile_radius
 		data.collision_mask = first.collision_mask
 		data.hit_spec = first.hit_spec
-		var flight := context.spawn_projectile(data, first.global_transform)
+		var pose := first.global_transform
+		if first.hit_spec.placement == HitSpec.Placement.WEAPON_MARKER and context.combatant is Node3D:
+			pose = CombatHitAdapter.actor_attack_pose(context.combatant as Node3D, context.controller.attack_direction)
+		var flight := context.spawn_projectile(data, pose)
 		if flight != null:
 			SaberPlasmaVisual.attach(flight, data.profile_size.x)

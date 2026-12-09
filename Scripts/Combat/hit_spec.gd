@@ -17,6 +17,10 @@ enum Placement { ACTOR, WEAPON_MARKER }
 ## Node ticks (60 Hz) that clear this hitbox's hit-once set.
 @export var refresh_ticks: PackedInt32Array = PackedInt32Array()
 @export var damage: float = 0.0
+## Emission-only specs still provide charged projectile data without blade damage.
+@export var melee_contact_enabled: bool = true
+## Split attacks share source recovery without multiplying its original budget.
+@export_range(0.0, 1.0) var resource_gain_multiplier: float = 1.0
 ## Ordinary flinch on a clean hit, in authored 60 Hz ticks (0 = no flinch).
 ## HitResolver converts it once into HitData.hitstun seconds, scaled by potency.
 @export_range(0, 120, 1, "suffix:ticks @60Hz") var stun_ticks: int = 0
@@ -28,7 +32,11 @@ enum Placement { ACTOR, WEAPON_MARKER }
 ## Reaction requested on a clean hit: flinch, pushback, launch, knockdown or slam.
 ## A target decides the outcome (armor may resist). effect = launch is a legacy
 ## alias for launch while this stays the default flinch.
-@export_custom(PROPERTY_HINT_ENUM_SUGGESTION, "flinch,pushback,launch,knockdown,slam") var reaction_kind: StringName = &"flinch"
+@export_custom(PROPERTY_HINT_ENUM_SUGGESTION, "none,flinch,pushback,launch,knockdown,slam,overhead_throw") var reaction_kind: StringName = &"flinch"
+## Overhead throw only: endpoint behind the attacker, arc rise, and flight time.
+@export_range(0.2, 4.0, 0.1, "suffix:m") var throw_distance: float = 1.8
+@export_range(0.5, 3.5, 0.1, "suffix:m") var throw_height: float = 2.1
+@export_range(0.4, 1.5, 0.05, "suffix:s") var throw_seconds: float = 0.8
 ## Opens a closed elite's armor (heavy and finisher moves).
 @export var interrupts_armor: bool = false
 ## Semantic Game Feel cue for this move's resolved contacts (routine_hit, heavy_hit,

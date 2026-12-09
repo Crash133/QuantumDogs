@@ -630,6 +630,9 @@ func get_execution_target() -> Node3D:
 func get_signature_lunge_intent(actor_position: Vector3, delta: float) -> Dictionary:
 	return weapon_ability_host.signature_lunge_intent(actor_position, delta) if is_instance_valid(weapon_ability_host) else {}
 
+func allows_attack_movement() -> bool:
+	return state == State.ATTACKING and is_instance_valid(weapon_ability_host) and weapon_ability_host.allows_attack_movement()
+
 func finish_execution() -> bool:
 	# Kept as a compatibility shim for old callers. Root proximity never commits;
 	# only the SkeletonModifier's action-id/contact callback may supply evidence.

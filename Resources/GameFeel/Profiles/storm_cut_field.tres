@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="FeedbackProfile" format=3]
+
+[ext_resource type="Script" path="res://Scripts/GameFeel/feedback_profile.gd" id="script"]
+[ext_resource type="PackedScene" path="res://Scenes/Presentation/StormSlashEffect.tscn" id="effect"]
+
+[resource]
+script = ExtResource("script")
+cue_id = &"storm_cut_field"
+priority = 1
+cooldown_seconds = 0.0
+max_active = 8
+vfx_scenes = Array[PackedScene]([ExtResource("effect")])
+vfx_lifetime_cap = 2.0

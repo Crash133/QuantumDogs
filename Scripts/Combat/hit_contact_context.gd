@@ -3,6 +3,7 @@ extends RefCounted
 
 ## Immutable-at-resolution snapshot of the submitted collision geometry.
 var attack_id: StringName = &""
+var move_id: StringName = &""
 var hitbox_id: int = -1
 var attacker_ref: WeakRef
 var hitbox_transform: Transform3D = Transform3D.IDENTITY

@@ -158,7 +158,7 @@ func _physics_process_body(delta: float) -> void:
 		combat_controller.reset_air_hover()
 
 	var movement_allowed := combat_controller == null or (combat_controller.input_sampling_enabled and combat_controller.state not in [CombatController.State.DEAD, CombatController.State.STAGGERED, CombatController.State.EXECUTING, CombatController.State.AERIAL_FOLLOW])
-	var attack_locked := combat_controller != null and combat_controller.combo.current_node != null
+	var attack_locked := combat_controller != null and combat_controller.combo.current_node != null and not combat_controller.allows_attack_movement()
 	if movement_allowed and not attack_locked and is_on_floor():
 		var jump_pressed := false
 		if combat_controller != null:

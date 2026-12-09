@@ -40,6 +40,9 @@ var _cooldown_left: float = 0.0
 var execution_shockwave_lock_seconds_left: float = 0.0
 var _defeated: bool = false
 var _last_actual_vertical_velocity: float = 0.0
+var _throwing: bool = false
+var _throw_gravity: float = 0.0
+var _throw_seconds_left: float = 0.0
 
 ## Fresh-spawn reset. The profile is shared and never mutated.
 func configure(new_profile: EnemyReactionProfile, combat_tuning: CombatTuning, heat_meter: HeatMeter) -> void:
@@ -65,6 +68,9 @@ func clear() -> void:
 	execution_shockwave_lock_seconds_left = 0.0
 	_defeated = false
 	_last_actual_vertical_velocity = 0.0
+	_throwing = false
+	_throw_gravity = 0.0
+	_throw_seconds_left = 0.0
 	air.land()
 	gather.provider = null
 
@@ -88,6 +94,7 @@ func apply_execution_shockwave(stun_seconds: float, execution_lock_seconds: floa
 		return
 	execution_shockwave_lock_seconds_left = maxf(execution_shockwave_lock_seconds_left, maxf(0.0, execution_lock_seconds))
 	if force_down:
+		_throwing = false
 		stun_seconds_left = 0.0
 		_slamming = true
 		_slam_speed = maxf(0.1, slam_speed)
@@ -110,8 +117,10 @@ func _decide(hit: HitData, airborne: bool) -> StringName:
 	var kind := hit.reaction_kind
 	if kind == &"flinch" and hit.effect == &"launch":
 		kind = &"launch" # Legacy alias for direct HitData authors.
-	if kind == &"":
+	if kind in [&"", &"none"]:
 		return &"none"
+	if hit.effect == &"storm_air_slam" and airborne:
+		kind = &"slam"
 	var stun: float = hit.hitstun if is_finite(hit.hitstun) and hit.hitstun > 0.0 else 0.0
 	if _armor_closed():
 		if not hit.interrupts_armor or _cooldown_left > 0.0:
@@ -124,7 +133,27 @@ func _decide(hit: HitData, airborne: bool) -> StringName:
 	if gather.active():
 		_add_stun(stun) # Gather owns movement: only the lesser flinch is accepted.
 		return &"flinch"
+	if kind == &"overhead_throw" and (not profile.can_be_thrown or hit.throw_seconds <= 0.0 or hit.throw_gravity <= 0.0 or not is_finite(hit.throw_seconds) or not is_finite(hit.throw_gravity) or not hit.knockback.is_finite()):
+		kind = &"flinch"
+		planar = Vector3.ZERO
+	if _throwing:
+		if kind in [&"flinch", &"pushback", &"launch", &"overhead_throw"]:
+			_add_stun(stun)
+			return &"flinch" # No repeated launch or air hold inside an owned throw arc.
+		_throwing = false # A stronger slam/knockdown takes over cleanly.
 	match kind:
+		&"overhead_throw":
+			# This accepted procedure replaces prior flight momentum, rather than
+			# losing to _push's same-priority stronger-impulse arbitration.
+			planar_velocity = planar.limit_length(profile.max_horizontal_speed)
+			_priority = PRIORITY_STRONG
+			air.launch(hit.knockback.y, 0)
+			_throwing = true
+			_throw_gravity = hit.throw_gravity
+			_throw_seconds_left = hit.throw_seconds
+			_down_on_landing = true
+			_last_actual_vertical_velocity = 0.0
+			return &"overhead_throw"
 		&"flinch", &"pushback":
 			_add_stun(stun)
 			_push(planar, PRIORITY_FLINCH if kind == &"flinch" else PRIORITY_PUSHBACK)
@@ -206,11 +235,15 @@ func step(delta: float, position: Vector3, desired_velocity: Vector3, grounded: 
 	var horizontal: Vector3
 	if gather.active():
 		horizontal = gather.velocity_at(position, delta) if delta > 0.0 else Vector3.ZERO
+	elif _throwing:
+		var travel_step := minf(delta, _throw_seconds_left)
+		horizontal = planar_velocity * (travel_step / delta) if delta > 0.0 else Vector3.ZERO
+		_throw_seconds_left = maxf(0.0, _throw_seconds_left - delta)
 	elif blocks_actions() or _priority != PRIORITY_NONE:
 		horizontal = planar_velocity
 	else:
 		horizontal = Vector3(desired_velocity.x, 0.0, desired_velocity.z)
-	if delta > 0.0 and _priority != PRIORITY_NONE:
+	if delta > 0.0 and _priority != PRIORITY_NONE and not _throwing:
 		planar_velocity = planar_velocity.move_toward(Vector3.ZERO, profile.horizontal_deceleration * delta)
 		if planar_velocity.is_zero_approx():
 			planar_velocity = Vector3.ZERO
@@ -218,6 +251,8 @@ func step(delta: float, position: Vector3, desired_velocity: Vector3, grounded: 
 	var vertical := 0.0
 	if _slamming:
 		vertical = -_slam_speed
+	elif _throwing:
+		vertical = air.step(_throw_gravity, delta) if delta > 0.0 else air.vertical_velocity
 	elif flying and not air.airborne:
 		vertical = 0.0 # Ordinary hover: no reaction flight.
 	else:
@@ -234,6 +269,7 @@ func step(delta: float, position: Vector3, desired_velocity: Vector3, grounded: 
 
 ## A hit drone leaves the air immediately and falls at boosted gravity until it lands.
 func begin_drop(hold_seconds: float = 0.0) -> void:
+	_throwing = false
 	_dropping = true
 	_drop_hold_seconds = maxf(0.0, hold_seconds)
 	air.drop()
@@ -245,7 +281,7 @@ func after_move(actual_velocity: Vector3, grounded: bool) -> void:
 	# Capture only a real upward-to-downward transition. Checking the requested
 	# velocity too avoids mistaking an overhead collision for an apex.
 	var captured_apex := false
-	if not grounded and not _slamming and air.airborne and air.hold_ticks_left <= 0 \
+	if not grounded and not _slamming and not _throwing and air.airborne and air.hold_ticks_left <= 0 \
 			and _last_actual_vertical_velocity > 0.0 and air.vertical_velocity <= 0.0:
 		captured_apex = air.capture_apex(tuning.enemy_apex_hold_ticks)
 	air.vertical_velocity = 0.0 if captured_apex else actual_velocity.y
@@ -256,6 +292,11 @@ func after_move(actual_velocity: Vector3, grounded: bool) -> void:
 		if actual_planar.length() < planar_velocity.length():
 			planar_velocity = actual_planar
 	if grounded and actual_velocity.y <= 0.0 and (air.airborne or _slamming):
+		if _throwing:
+			planar_velocity = Vector3.ZERO
+			_priority = PRIORITY_NONE
+		_throwing = false
+		_throw_seconds_left = 0.0
 		var landed_down := _slamming or _down_on_landing
 		var drop_hold := _drop_hold_seconds if _dropping else 0.0
 		air.land()
@@ -273,6 +314,7 @@ func begin_gather(provider: Node, speed: float) -> bool:
 	if _defeated or provider == null or _armor_closed():
 		return false
 	gather.begin(provider, speed)
+	_throwing = false
 	planar_velocity = Vector3.ZERO # No hidden impulse banked behind the lease.
 	_priority = PRIORITY_NONE
 	return true

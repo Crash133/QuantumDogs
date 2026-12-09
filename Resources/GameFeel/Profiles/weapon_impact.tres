@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="FeedbackProfile" format=3]
+
+[ext_resource type="Script" path="res://Scripts/GameFeel/feedback_profile.gd" id="script"]
+[ext_resource type="PackedScene" path="res://Scenes/Presentation/WeaponImpact.tscn" id="effect"]
+
+[resource]
+script = ExtResource("script")
+cue_id = &"weapon_impact"
+priority = 0
+cooldown_seconds = 0.02
+max_active = 12
+vfx_scenes = Array[PackedScene]([ExtResource("effect")])
+vfx_lifetime_cap = 0.3

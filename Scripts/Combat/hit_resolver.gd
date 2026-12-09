@@ -1,7 +1,7 @@
 class_name HitResolver
 extends RefCounted
 
-const REACTION_KINDS: Array[StringName] = [&"flinch", &"pushback", &"launch", &"knockdown", &"slam"]
+const REACTION_KINDS: Array[StringName] = [&"none", &"flinch", &"pushback", &"launch", &"knockdown", &"slam", &"overhead_throw"]
 ## Authored stun_ticks are 60 Hz ticks, whatever the physics rate.
 const AUTHORED_TICKS_PER_SECOND := 60.0
 
@@ -33,6 +33,8 @@ func resolve_contact(spec: HitSpec, potency: float, source: Variant, target: Var
 	hit.interrupts_armor = spec.interrupts_armor
 	if hit.knockback != Vector3.ZERO:
 		hit.knockback = _knockback_basis(source, attack_basis) * hit.knockback
+	if hit.reaction_kind == &"overhead_throw":
+		_configure_overhead_throw(hit, spec, source, target, attack_basis)
 	hit.heat = spec.heat * potency * multipliers.y
 	hit.effect = spec.effect
 	hit.source = source
@@ -71,11 +73,12 @@ func resolve_contact(spec: HitSpec, potency: float, source: Variant, target: Var
 	if source != null and source.has_method("get_battery_meter"):
 		attacking_battery = source.get_battery_meter()
 	if attacking_battery != null and attacking_battery.tuning != null:
-		attacking_battery.heal(attacking_battery.tuning.battery_hit_heal * potency)
+		var gain := clampf(spec.resource_gain_multiplier, 0.0, 1.0) if is_finite(spec.resource_gain_multiplier) else 0.0
+		attacking_battery.heal(attacking_battery.tuning.battery_hit_heal * potency * gain)
 		if source != null and source.has_method("get_heat_meter"):
 			var attacker_heat: HeatMeter = source.get_heat_meter()
 			if attacker_heat != null:
-				attacker_heat.reduce_heat(attacking_battery.tuning.heat_hit_reduce * potency)
+				attacker_heat.reduce_heat(attacking_battery.tuning.heat_hit_reduce * potency * gain)
 	hit.source = _live_object(source)
 	if not is_instance_valid(target):
 		push_warning("Combatant freed during hit application; subsequent target events skipped")
@@ -90,6 +93,23 @@ func resolve_contact(spec: HitSpec, potency: float, source: Variant, target: Var
 	if not battery_target and target.has_method("is_alive") and not target.is_alive():
 		_emit_event(&"enemy_killed", [target, hit])
 	return hit
+
+func _configure_overhead_throw(hit: HitData, spec: HitSpec, source: Object, target: Object, attack_basis: Variant) -> void:
+	if not source is Node3D or not target is Node3D or not is_finite(spec.throw_seconds) or not is_finite(spec.throw_height) or not is_finite(spec.throw_distance) or spec.throw_seconds <= 0.0 or spec.throw_height <= 0.0:
+		hit.reaction_kind = &"flinch"
+		return
+	# Capture the release frame. The arc never follows a moving/freed attacker.
+	var backward := _knockback_basis(source, attack_basis).z
+	backward.y = 0.0
+	backward = backward.normalized() if not backward.is_zero_approx() else Vector3.BACK
+	var endpoint: Vector3 = source.global_position + backward * clampf(spec.throw_distance, 0.2, 4.0)
+	var planar: Vector3 = endpoint - target.global_position
+	planar.y = 0.0
+	var seconds := clampf(spec.throw_seconds, 0.4, 1.5)
+	var height := clampf(spec.throw_height, 0.5, 3.5)
+	hit.knockback = planar / seconds + Vector3.UP * (4.0 * height / seconds)
+	hit.throw_gravity = 8.0 * height / (seconds * seconds)
+	hit.throw_seconds = seconds
 
 func _reaction_kind(spec: HitSpec) -> StringName:
 	if spec.reaction_kind == &"flinch" and spec.effect == &"launch":
